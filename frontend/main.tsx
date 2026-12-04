@@ -1,103 +1,114 @@
-//메인 TSX
-import { useEffect, useRef, useState } from "react";
-import type { FormEvent } from "react";
+import "./index.css";
+import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { Chat } from "./Chat";
+import { LoginForm } from "@/components/login-form";
+import { Button } from "@/components/ui/button";
 
-type Message = { role: string; text: string };
-
-type ChatResponse = { answer: string };
+const API_BASE = "http://127.0.0.1:8080";
 
 function App() {
-  const [question, setQuestion] = useState("");
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [sending, setSending] = useState(false);
-
-  const conversation = useRef<HTMLElement>(null);
+  const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [checkingSession, setCheckingSession] = useState(true);
+  const [loggingIn, setLoggingIn] = useState(false);
+  const [loginError, setLoginError] = useState<string | null>(null);
 
   useEffect(() => {
-    const panel = conversation.current;
-    if (panel) panel.scrollTop = panel.scrollHeight;
-  }, [messages, sending]);
+    let active = true;
+    fetch(`${API_BASE}/me`, { credentials: "include" })
+      .then(async (response) => {
+        if (!response.ok) return null;
+        return (await response.json()) as { email: string };
+      })
+      .then((data) => {
+        if (active && data?.email) setUserEmail(data.email);
+      })
+      .catch(() => {
+        // 백엔드가 꺼져 있거나 세션이 없으면 로그인 화면을 표시합니다.
+      })
+      .finally(() => {
+        if (active) setCheckingSession(false);
+      });
 
-  async function sendQuestion(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const text = question.trim();
-    if (!text || sending) return;
+    return () => {
+      active = false;
+    };
+  }, []);
 
-    setMessages((previous) => [...previous, { role: "나", text }]);
-    setQuestion("");
-    setSending(true);
+  async function handleLogin(email: string, password: string) {
+    setLoggingIn(true);
+    setLoginError(null);
 
     try {
-      const response = await fetch("http://127.0.0.1:8080/chat", {
+      const response = await fetch(`${API_BASE}/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: text }),
+        credentials: "include",
+        body: JSON.stringify({ email, password }),
       });
-      if (!response.ok) throw new Error("요청 실패");
 
-      const { answer }: ChatResponse = await response.json();
-      setMessages((previous) => [
-        ...previous,
-        { role: "내비서", text: answer },
-      ]);
+      if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        setLoginError(body?.detail ?? "로그인에 실패했습니다.");
+        return;
+      }
+
+      const data: { email: string } = await response.json();
+      setUserEmail(data.email);
     } catch {
-      setMessages((previous) => [
-        ...previous,
-        { role: "오류", text: "백엔드에 연결할 수 없습니다." },
-      ]);
+      setLoginError("백엔드에 연결할 수 없습니다.");
     } finally {
-      setSending(false);
+      setLoggingIn(false);
     }
   }
 
+  async function handleLogout() {
+    try {
+      await fetch(`${API_BASE}/logout`, {
+        method: "POST",
+        credentials: "include",
+      });
+    } finally {
+      setUserEmail(null);
+      setLoginError(null);
+    }
+  }
+
+  if (checkingSession) {
+    return null;
+  }
+
+  if (!userEmail) {
+    return (
+      <div className="flex min-h-svh w-full items-center justify-center p-6 md:p-10">
+        <div className="w-full max-w-sm">
+          <LoginForm
+            onLogin={handleLogin}
+            loading={loggingIn}
+            error={loginError}
+          />
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <main style={{ display: "flex", flexDirection: "column", height: "calc(100dvh - 16px)", maxWidth: 760, marginInline: "auto", paddingInline: 12, boxSizing: "border-box", fontFamily: "system-ui, sans-serif" }}>
-      <h1>내비서</h1>
-      <section
-        ref={conversation}
-        role="log"
-        aria-label="대화 기록"
-        style={{ flex: 1, minHeight: 0, overflowY: "auto", overflowWrap: "anywhere" }}
-      >
-        {messages.map((message, index) => (
-          <article
-            key={index}
-            aria-label={message.role === "나" ? "내 질문" : message.role}
-            style={{
-              marginBlock: message.role === "나" ? "24px 12px" : "0 24px",
-              whiteSpace: "pre-wrap",
-              lineHeight: 1.6,
-              ...(message.role === "나" && {
-                width: "fit-content",
-                maxWidth: "80%",
-                marginLeft: "auto",
-                background: "#edf2f7",
-                borderRadius: 12,
-                padding: "8px 12px",
-              }),
-            }}
-          >
-            {message.role !== "나" && <strong>{message.role}</strong>}
-            <div>{message.text}</div>
-          </article>
-        ))}
-        {sending && <p>신비가 답변을 준비하고 있습니다.</p>}
-      </section>
-      <form onSubmit={sendQuestion} style={{ display: "flex", alignItems: "center", gap: 8, paddingBlock: 8 }}>
-        <label htmlFor="question">질문</label>
-        <input
-          id="question"
-          placeholder="지구는 몇번째 행성이야?"
-          value={question}
-          onChange={(event) => setQuestion(event.target.value)}
-          required
-          style={{ flex: 1, minWidth: 0 }}
-        />
-        <button disabled={sending} type="submit">
-          {sending ? "응답 대기 중" : "보내기"}
-        </button>
-      </form>
+    <main className="mx-auto flex h-dvh max-w-[760px] flex-col px-3 py-4">
+      <header className="mb-3 flex items-center justify-between gap-2">
+        <h1 className="text-2xl font-bold">내비서</h1>
+        <div className="flex items-center gap-2">
+          <span className="text-sm text-muted-foreground">{userEmail}</span>
+          <Button variant="outline" size="sm" onClick={handleLogout}>
+            로그아웃
+          </Button>
+        </div>
+      </header>
+      <Chat
+        onUnauthorized={(message) => {
+          setUserEmail(null);
+          setLoginError(message);
+        }}
+      />
     </main>
   );
 }
