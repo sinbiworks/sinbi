@@ -113,7 +113,25 @@ function App() {
         </header>
         {sessionMessage && <p role="alert" className="text-sm text-destructive">{sessionMessage}</p>}
         <Chat key={userEmail} onUnauthorized={handleUnauthorized} />
-        <section aria-label="하단 영역" className="h-28 w-full shrink-0 border border-foreground/40 p-4" />
+        <section aria-label="하단 영역" className="h-28 w-full shrink-0 border border-foreground/40 p-4">
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <h4 style={{ margin: 0 }}>Quiz 01. 타이타닉호에 탄 승객은 총 몇 명인가요?</h4>
+
+          <button
+            type="button"
+            style={{
+            background: "transparent",
+            border: "1px solid currentColor",
+            color: "inherit",
+            padding: "4px 8px",
+            whiteSpace: "nowrap",
+            cursor: "pointer",
+      }}
+        >
+          정답 확인
+          </button>
+</div>
+        </section>
       </main>
     </>
   );
