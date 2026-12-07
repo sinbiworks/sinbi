@@ -128,3 +128,37 @@
     @apply font-sans;
     }
 }
+
+@layer components {
+  .login-screen {
+    @apply flex min-h-svh w-full items-center justify-center p-6;
+  }
+
+  .login-card {
+    @apply flex w-full max-w-sm flex-col gap-3 rounded-xl border bg-card p-6 text-card-foreground shadow-sm;
+  }
+
+  .login-card h1 {
+    @apply text-xl font-bold;
+  }
+
+  .login-card p:not([role="alert"]) {
+    @apply text-sm text-muted-foreground;
+  }
+
+  .login-card label {
+    @apply text-sm font-medium;
+  }
+
+  .login-card input {
+    @apply h-9 w-full rounded-lg border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50;
+  }
+
+  .login-card [role="alert"] {
+    @apply text-sm text-destructive;
+  }
+
+  .login-card button {
+    @apply mt-2 inline-flex h-9 items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50;
+  }
+}
