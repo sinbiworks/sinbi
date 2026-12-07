@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { API_BASE } from "./api";
 
 type Message = { role: string; text: string };
 
@@ -32,7 +33,7 @@ export function Chat({ onUnauthorized }: ChatProps) {
     setSending(true);
 
     try {
-      const response = await fetch("http://127.0.0.1:8080/chat", {
+      const response = await fetch(`${API_BASE}/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
