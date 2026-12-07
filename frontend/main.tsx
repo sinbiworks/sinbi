@@ -1,20 +1,24 @@
 import "./index.css";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { AdminPage } from "./AdminPage";
 import { Chat } from "./Chat";
 import { LoginForm } from "./LoginForm";
 import { api } from "./api";
 import { Button } from "@/components/ui/button";
 
 function App() {
-  const [page, setPage] = useState<"main" | "login">("main");
+  const [page, setPage] = useState<"main" | "login" | "admin">("main");
   const [userEmail, setUserEmail] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
     api<{ email: string }>("/me")
       .then((data) => {
-        if (active && data?.email) setUserEmail(data.email);
+        if (active && data?.email) {
+          setUserEmail(data.email);
+          setPage("admin");
+        }
       })
       .catch(() => {
         // 세션이 없으면 비로그인 상태로 메인 화면을 표시합니다.
@@ -32,6 +36,7 @@ function App() {
       // 로그아웃 요청 실패 여부와 무관하게 클라이언트 상태를 초기화합니다.
     } finally {
       setUserEmail(null);
+      setPage("main");
     }
   }
 
@@ -46,11 +51,15 @@ function App() {
         <LoginForm
           onLogin={(email) => {
             setUserEmail(email);
-            setPage("main");
+            setPage("admin");
           }}
         />
       </div>
     );
+  }
+
+  if (page === "admin" && userEmail) {
+    return <AdminPage userEmail={userEmail} onLogout={handleLogout} />;
   }
 
   return (
@@ -64,6 +73,9 @@ function App() {
           {userEmail ? (
             <>
               <span className="text-sm text-muted-foreground">{userEmail}</span>
+              <Button variant="outline" type="button" onClick={() => setPage("admin")}>
+                관리실
+              </Button>
               <Button variant="outline" type="button" onClick={handleLogout}>
                 로그아웃
               </Button>
