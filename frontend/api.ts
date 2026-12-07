@@ -1,4 +1,10 @@
-export const API_BASE = (import.meta.env.VITE_API_BASE ?? "/api").replace(/\/$/, "");
+const API_BASE = (import.meta.env.VITE_API_BASE ?? "/api").replace(/\/$/, "");
+
+export class ApiError extends Error {
+  constructor(public readonly status: number, message: string) {
+    super(message);
+  }
+}
 
 export async function api<T>(path: string, body?: unknown): Promise<T> {
   let response: Response;
@@ -19,9 +25,15 @@ export async function api<T>(path: string, body?: unknown): Promise<T> {
     const detail =
       typeof errorBody?.detail === "string"
         ? errorBody.detail
-        : "요청에 실패했습니다.";
-    throw new Error(detail);
+        : response.status >= 500
+          ? "백엔드에 연결할 수 없습니다. 서버가 실행 중인지 확인하세요."
+          : "요청에 실패했습니다.";
+    throw new ApiError(response.status, detail);
   }
 
-  return (await response.json()) as T;
+  try {
+    return (await response.json()) as T;
+  } catch {
+    throw new Error("백엔드 응답을 읽을 수 없습니다. API 주소를 확인하세요.");
+  }
 }

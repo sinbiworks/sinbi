@@ -1,11 +1,17 @@
 from datetime import datetime
 import os
+from pathlib import Path
 import re
 
 import httpx
+from dotenv import load_dotenv
 from fastapi import APIRouter, Cookie, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, ValidationError
+
+# 로컬 실행은 main:app, Vercel 진입점은 backend.main:app을 가져옵니다.
+if __name__ == "main":
+    load_dotenv(Path(__file__).with_name(".env"))
 
 app = FastAPI()
 router = APIRouter()
@@ -49,6 +55,12 @@ CURRENCIES = {
     "영국": "파운드",
 }
 
+DEMO_INQUIRIES = [
+    {"id": 1, "title": "대화 기록은 어디에서 확인하나요?", "date": "12.07", "status": "답변 대기"},
+    {"id": 2, "title": "일정 알림 시간을 바꾸고 싶어요", "date": "12.07", "status": "답변 대기"},
+    {"id": 3, "title": "비밀번호 변경은 어떻게 하나요?", "date": "12.06", "status": "답변 완료"},
+]
+
 # 수도와 화폐 질문에 공통으로 쓰는 질문 끝맺음
 QUESTION_END = (
     r"(?:\s*[는은가])?\s*"
@@ -63,7 +75,7 @@ CAPITAL_QUESTION = re.compile(
 
 PLANET_QUESTION = re.compile(
     r"(수성|금성|지구|화성|목성|토성|천왕성|해왕성)(?:\s*[는은])?\s*"
-    r"(?:몇\s*번째(?:\s*행성)?(?:\s*(?:야|예요|인가|인가요|입니까))?|"
+    r"(?:몇\s*번째(?:\s*행성)?(?:\s*(?:이야|야|예요|인가|인가요|입니까))?|"
     r"어디(?:야|예요|인가요|입니까|인지\s*알려\s*줘)?|"
     r"뭐(?:야|예요|죠)?|알려\s*줘)?\s*[?!.]*"
 )
@@ -75,8 +87,18 @@ CURRENCY_QUESTION = re.compile(
 
 
 class Credentials(BaseModel):
-    email: str
-    password: str
+    email: str = Field(min_length=1)
+    password: str = Field(min_length=1)
+
+
+class SessionUser(BaseModel):
+    email: str = Field(min_length=1)
+
+
+class Session(BaseModel):
+    access_token: str = Field(min_length=1)
+    expires_in: int = Field(gt=0)
+    user: SessionUser
 
 
 class Question(BaseModel):
@@ -130,13 +152,16 @@ async def auth_request(method: str, path: str, *, token=None, body=None):
     return result
 
 
-async def current_user(naebiseo_access: str | None = Cookie(default=None)):
+async def current_user(naebiseo_access: str | None = Cookie(default=None)) -> SessionUser:
     if not naebiseo_access:
         raise HTTPException(401, "로그인해 주세요.")
     result = await auth_request("GET", "user", token=naebiseo_access)
     if not result.is_success:
         raise HTTPException(401, "다시 로그인해 주세요.")
-    return result.json()
+    try:
+        return SessionUser.model_validate_json(result.content)
+    except ValidationError as error:
+        raise HTTPException(502, "인증 서버의 사용자 응답이 올바르지 않습니다.") from error
 
 
 @router.post("/login", dependencies=[Depends(require_frontend)])
@@ -148,17 +173,25 @@ async def login(data: Credentials, request: Request, response: Response):
     )
     if not result.is_success:
         raise HTTPException(401, "이메일 또는 비밀번호를 확인하세요.")
-    session = result.json()
+    try:
+        session = Session.model_validate_json(result.content)
+    except ValidationError as error:
+        raise HTTPException(502, "인증 서버의 로그인 응답이 올바르지 않습니다.") from error
     response.set_cookie(
-        COOKIE, session["access_token"], httponly=True, samesite="lax",
-        secure=is_https(request), max_age=session["expires_in"],
+        COOKIE, session.access_token, httponly=True, samesite="lax",
+        secure=is_https(request), max_age=session.expires_in,
     )
-    return {"email": session["user"]["email"]}
+    return session.user
 
 
 @router.get("/me")
-async def me(user=Depends(current_user)):
-    return {"email": user["email"]}
+async def me(user: SessionUser = Depends(current_user)):
+    return user
+
+
+@router.get("/admin/inquiries", dependencies=[Depends(current_user)])
+def inquiries():
+    return DEMO_INQUIRIES
 
 
 @router.post("/logout", dependencies=[Depends(require_frontend)])

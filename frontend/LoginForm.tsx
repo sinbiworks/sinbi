@@ -14,10 +14,12 @@ export function LoginForm({ onLogin }: { onLogin: (email: string) => void }) {
     setPending(true);
 
     try {
-      const user = await api<{ email: string }>("/login", {
+      await api("/login", {
         email: fields.get("email"),
         password: fields.get("password"),
       });
+      const user = await api<{ email: string }>("/me");
+      if (!user?.email) throw new Error("로그인 세션을 확인할 수 없습니다.");
       onLogin(user.email);
     } catch (error) {
       setError(error instanceof Error ? error.message : "로그인에 실패했습니다.");

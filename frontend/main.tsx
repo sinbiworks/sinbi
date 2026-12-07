@@ -1,5 +1,5 @@
 import "./index.css";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { AdminPage } from "./AdminPage";
 import { Chat } from "./Chat";
@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button";
 function App() {
   const [page, setPage] = useState<"main" | "login" | "admin">("main");
   const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [sessionMessage, setSessionMessage] = useState("");
+  const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -29,14 +31,24 @@ function App() {
     };
   }, []);
 
+  const handleUnauthorized = useCallback((message: string) => {
+    setUserEmail(null);
+    setSessionMessage(message);
+    setPage("main");
+  }, []);
+
   async function handleLogout() {
+    if (loggingOut) return;
+    setSessionMessage("");
+    setLoggingOut(true);
     try {
       await api("/logout", {});
-    } catch {
-      // 로그아웃 요청 실패 여부와 무관하게 클라이언트 상태를 초기화합니다.
-    } finally {
       setUserEmail(null);
       setPage("main");
+    } catch (error) {
+      setSessionMessage(error instanceof Error ? error.message : "로그아웃에 실패했습니다.");
+    } finally {
+      setLoggingOut(false);
     }
   }
 
@@ -51,6 +63,7 @@ function App() {
         <LoginForm
           onLogin={(email) => {
             setUserEmail(email);
+            setSessionMessage("");
             setPage("admin");
           }}
         />
@@ -58,42 +71,51 @@ function App() {
     );
   }
 
-  if (page === "admin" && userEmail) {
-    return <AdminPage userEmail={userEmail} onLogout={handleLogout} />;
-  }
-
   return (
-    <main className="mx-auto flex min-h-dvh max-w-6xl flex-col gap-6 px-6 py-5">
-      <header className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold tracking-tight">Sinbi</h1>
-        <div className="flex items-center gap-3">
-          <Button variant="outline" type="button">
-            대화기록
-          </Button>
-          {userEmail ? (
-            <>
-              <span className="text-sm text-muted-foreground">{userEmail}</span>
-              <Button variant="outline" type="button" onClick={() => setPage("admin")}>
-                관리실
-              </Button>
-              <Button variant="outline" type="button" onClick={handleLogout}>
-                로그아웃
-              </Button>
-            </>
-          ) : (
-            <Button variant="outline" type="button" onClick={() => setPage("login")}>
-              로그인
+    <>
+      {page === "admin" && userEmail && (
+        <AdminPage
+          userEmail={userEmail}
+          onGoHome={() => setPage("main")}
+          onLogout={handleLogout}
+          onUnauthorized={handleUnauthorized}
+          loggingOut={loggingOut}
+          logoutError={sessionMessage}
+        />
+      )}
+      <main hidden={page !== "main"} className="mx-auto flex min-h-dvh max-w-6xl flex-col gap-6 px-6 py-5">
+        <header className="flex items-center justify-between gap-4">
+          <h1 className="text-2xl font-bold tracking-tight">Sinbi</h1>
+          <div className="flex items-center gap-3">
+            <Button
+              variant="outline"
+              type="button"
+              onClick={() => document.getElementById("conversation")?.focus()}
+            >
+              대화기록
             </Button>
-          )}
-        </div>
-      </header>
-      <Chat
-        onUnauthorized={() => {
-          setUserEmail(null);
-        }}
-      />
-      <section aria-label="하단 영역" className="h-28 w-full shrink-0 border border-foreground/40 p-4" />
-    </main>
+            {userEmail ? (
+              <>
+                <span className="text-sm text-muted-foreground">{userEmail}</span>
+                <Button variant="outline" type="button" onClick={() => setPage("admin")}>
+                  관리실
+                </Button>
+                <Button variant="outline" type="button" onClick={handleLogout} disabled={loggingOut}>
+                  {loggingOut ? "로그아웃 중…" : "로그아웃"}
+                </Button>
+              </>
+            ) : (
+              <Button variant="outline" type="button" onClick={() => setPage("login")}>
+                로그인
+              </Button>
+            )}
+          </div>
+        </header>
+        {sessionMessage && <p role="alert" className="text-sm text-destructive">{sessionMessage}</p>}
+        <Chat key={userEmail} onUnauthorized={handleUnauthorized} />
+        <section aria-label="하단 영역" className="h-28 w-full shrink-0 border border-foreground/40 p-4" />
+      </main>
+    </>
   );
 }
 
