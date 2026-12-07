@@ -11,6 +11,6 @@
       "@/*": ["./*"]
     }
   },
-  "include": ["vite-env.d.ts", "main.tsx", "Chat.tsx", "LoginForm.tsx", "api.ts", "components", "lib"],
+  "include": ["vite-env.d.ts", "main.tsx", "Chat.tsx", "LoginForm.tsx", "AdminPage.tsx", "api.ts", "components", "lib"],
   "exclude": ["node_modules", "dist"]
 }
