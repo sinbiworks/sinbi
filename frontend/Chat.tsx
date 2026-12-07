@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Button } from "@/components/ui/button";
-import { API_BASE } from "./api";
+import { api, ApiError } from "./api";
 
 type Message = { role: string; text: string };
 
@@ -33,40 +33,20 @@ export function Chat({ onUnauthorized }: ChatProps) {
     setSending(true);
 
     try {
-      const response = await fetch(`${API_BASE}/chat`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ question: text }),
-      });
-
-      if (!response.ok) {
-        const errorBody = await response.json().catch(() => null);
-        const detail =
-          typeof errorBody?.detail === "string"
-            ? errorBody.detail
-            : "요청에 실패했습니다.";
-
-        if (response.status === 401) {
-          onUnauthorized?.(detail);
-        }
-
-        setMessages((previous) => [
-          ...previous,
-          { role: "오류", text: detail },
-        ]);
-        return;
-      }
-
-      const { answer }: ChatResponse = await response.json();
+      const { answer } = await api<ChatResponse>("/chat", { question: text });
       setMessages((previous) => [
         ...previous,
         { role: "신비", text: answer },
       ]);
-    } catch {
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : "요청에 실패했습니다.";
+      if (error instanceof ApiError && error.status === 401 && onUnauthorized) {
+        onUnauthorized(detail);
+        return;
+      }
       setMessages((previous) => [
         ...previous,
-        { role: "오류", text: "백엔드에 연결할 수 없습니다." },
+        { role: "오류", text: detail },
       ]);
     } finally {
       setSending(false);
@@ -97,9 +77,11 @@ export function Chat({ onUnauthorized }: ChatProps) {
         </form>
       </div>
       <section
+        id="conversation"
         ref={conversation}
         role="log"
         aria-label="대화 기록"
+        tabIndex={-1}
         className="flex min-h-[320px] flex-col overflow-y-auto border border-foreground/40 p-6 [overflow-wrap:anywhere]"
       >
         {messages.length === 0 && !sending ? (

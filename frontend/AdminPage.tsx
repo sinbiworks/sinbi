@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { api, ApiError } from "./api";
 
 type AdminTab = "home" | "members" | "inquiries";
 
@@ -10,12 +11,6 @@ type Inquiry = {
   status: "답변 대기" | "답변 완료";
 };
 
-const INITIAL_INQUIRIES: Inquiry[] = [
-  { id: 1, title: "대화 기록은 어디에서 확인하나요?", date: "12.07", status: "답변 대기" },
-  { id: 2, title: "일정 알림 시간을 바꾸고 싶어요", date: "12.07", status: "답변 대기" },
-  { id: 3, title: "비밀번호 변경은 어떻게 하나요?", date: "12.06", status: "답변 완료" },
-];
-
 const NAV_ITEMS: { id: AdminTab; label: string }[] = [
   { id: "home", label: "관리 홈" },
   { id: "members", label: "회원 관리" },
@@ -24,14 +19,41 @@ const NAV_ITEMS: { id: AdminTab; label: string }[] = [
 
 type AdminPageProps = {
   userEmail: string;
+  onGoHome: () => void;
   onLogout: () => void;
+  onUnauthorized: (message: string) => void;
+  loggingOut: boolean;
+  logoutError: string;
 };
 
-export function AdminPage({ userEmail, onLogout }: AdminPageProps) {
+export function AdminPage({
+  userEmail, onGoHome, onLogout, onUnauthorized, loggingOut, logoutError,
+}: AdminPageProps) {
   const [tab, setTab] = useState<AdminTab>("home");
-  const waitingCount = INITIAL_INQUIRIES.filter(
+  const [inquiries, setInquiries] = useState<Inquiry[] | null>(null);
+  const [inquiryError, setInquiryError] = useState("");
+  const waitingCount = inquiries?.filter(
     (inquiry) => inquiry.status === "답변 대기"
   ).length;
+
+  useEffect(() => {
+    let active = true;
+    api<Inquiry[]>("/admin/inquiries")
+      .then((data) => {
+        if (active) setInquiries(data);
+      })
+      .catch((error) => {
+        if (!active) return;
+        if (error instanceof ApiError && error.status === 401) {
+          onUnauthorized(error.message);
+          return;
+        }
+        setInquiryError(error instanceof Error ? error.message : "문의를 불러올 수 없습니다.");
+      });
+    return () => {
+      active = false;
+    };
+  }, [onUnauthorized]);
 
   const currentTitle =
     NAV_ITEMS.find((item) => item.id === tab)?.label ?? "관리 홈";
@@ -66,12 +88,24 @@ export function AdminPage({ userEmail, onLogout }: AdminPageProps) {
       <main className="flex flex-1 flex-col p-8 md:p-10">
         <header className="flex items-center justify-between gap-4">
           <h1 className="text-2xl font-bold tracking-tight">{currentTitle}</h1>
-          <Button variant="outline" type="button" onClick={onLogout}>
-            로그아웃
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="outline" type="button" onClick={onGoHome}>
+              메인으로
+            </Button>
+            <Button variant="outline" type="button" onClick={onLogout} disabled={loggingOut}>
+              {loggingOut ? "로그아웃 중…" : "로그아웃"}
+            </Button>
+          </div>
         </header>
 
-        {tab === "home" && (
+        {logoutError && <p role="alert" className="mt-4 text-sm text-destructive">{logoutError}</p>}
+        {tab !== "members" && !inquiries && (
+          inquiryError
+            ? <p role="alert" className="mt-4 text-sm text-destructive">{inquiryError}</p>
+            : <p role="status" className="mt-4 text-sm">문의를 불러오는 중입니다.</p>
+        )}
+
+        {tab === "home" && inquiries && (
           <section className="mt-4 flex flex-col">
             <p className="text-sm text-foreground/80">
               답변을 기다리는 문의가 {waitingCount}건 있어요.
@@ -88,7 +122,7 @@ export function AdminPage({ userEmail, onLogout }: AdminPageProps) {
               </button>
             </div>
 
-            <InquiryTable inquiries={INITIAL_INQUIRIES} />
+            <InquiryTable inquiries={inquiries} />
           </section>
         )}
 
@@ -100,12 +134,12 @@ export function AdminPage({ userEmail, onLogout }: AdminPageProps) {
           </section>
         )}
 
-        {tab === "inquiries" && (
+        {tab === "inquiries" && inquiries && (
           <section className="mt-6 flex flex-col gap-3">
             <p className="text-sm text-foreground/80">
-              전체 문의 {INITIAL_INQUIRIES.length}건 (답변 대기 {waitingCount}건)
+              전체 문의 {inquiries.length}건 (답변 대기 {waitingCount}건)
             </p>
-            <InquiryTable inquiries={INITIAL_INQUIRIES} />
+            <InquiryTable inquiries={inquiries} />
           </section>
         )}
       </main>
@@ -126,15 +160,7 @@ function InquiryTable({ inquiries }: { inquiries: Inquiry[] }) {
       <tbody>
         {inquiries.map((inquiry) => (
           <tr key={inquiry.id} className="border-b border-foreground/30 last:border-b-0">
-            <td className="px-3 py-2.5">
-              <a
-                href={`#inquiry-${inquiry.id}`}
-                onClick={(event) => event.preventDefault()}
-                className="text-blue-600 underline underline-offset-2 hover:text-blue-800"
-              >
-                {inquiry.title}
-              </a>
-            </td>
+            <td className="px-3 py-2.5">{inquiry.title}</td>
             <td className="px-3 py-2.5">{inquiry.date}</td>
             <td
               className={`px-3 py-2.5 ${
