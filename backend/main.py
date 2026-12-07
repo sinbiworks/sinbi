@@ -3,12 +3,16 @@ import os
 import re
 
 import httpx
-from fastapi import Cookie, Depends, FastAPI, HTTPException, Request, Response
+from fastapi import APIRouter, Cookie, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 app = FastAPI()
+router = APIRouter()
 FRONTEND_ORIGINS = ["http://127.0.0.1:5173", "http://localhost:5173"]
+extra_origin = os.getenv("FRONTEND_ORIGIN")
+if extra_origin:
+    FRONTEND_ORIGINS.append(extra_origin.rstrip("/"))
 COOKIE = "naebiseo_access"
 app.add_middleware(
     CORSMiddleware,
@@ -79,9 +83,26 @@ class Question(BaseModel):
     question: str
 
 
+def is_https(request: Request) -> bool:
+    proto = request.headers.get("x-forwarded-proto") or request.url.scheme
+    return proto == "https"
+
+
+def is_same_origin(request: Request, origin: str) -> bool:
+    host = request.headers.get("x-forwarded-host") or request.headers.get("host")
+    if not host:
+        return False
+    proto = request.headers.get("x-forwarded-proto") or request.url.scheme
+    return origin == f"{proto}://{host}"
+
+
 def require_frontend(request: Request):
-    if request.headers.get("origin") not in FRONTEND_ORIGINS:
+    origin = request.headers.get("origin")
+    if not origin:
         raise HTTPException(403, "허용되지 않은 요청입니다.")
+    if origin in FRONTEND_ORIGINS or is_same_origin(request, origin):
+        return
+    raise HTTPException(403, "허용되지 않은 요청입니다.")
 
 
 async def auth_request(method: str, path: str, *, token=None, body=None):
@@ -118,8 +139,8 @@ async def current_user(naebiseo_access: str | None = Cookie(default=None)):
     return result.json()
 
 
-@app.post("/login", dependencies=[Depends(require_frontend)])
-async def login(data: Credentials, response: Response):
+@router.post("/login", dependencies=[Depends(require_frontend)])
+async def login(data: Credentials, request: Request, response: Response):
     #프론트에서 넘어온 이메일과 진입시간을 작성하는 로그
     print(f"[{datetime.now():%Y-%m-%d %H:%M:%S}] {data.email}")
     result = await auth_request(
@@ -130,27 +151,31 @@ async def login(data: Credentials, response: Response):
     session = result.json()
     response.set_cookie(
         COOKIE, session["access_token"], httponly=True, samesite="lax",
-        max_age=session["expires_in"],
+        secure=is_https(request), max_age=session["expires_in"],
     )
     return {"email": session["user"]["email"]}
 
 
-@app.get("/me")
+@router.get("/me")
 async def me(user=Depends(current_user)):
     return {"email": user["email"]}
 
 
-@app.post("/logout", dependencies=[Depends(require_frontend)])
-async def logout(response: Response, naebiseo_access: str | None = Cookie(default=None)):
+@router.post("/logout", dependencies=[Depends(require_frontend)])
+async def logout(
+    request: Request,
+    response: Response,
+    naebiseo_access: str | None = Cookie(default=None),
+):
     if naebiseo_access:
         result = await auth_request("POST", "logout?scope=local", token=naebiseo_access)
         if not result.is_success and result.status_code not in (401, 403):
             raise HTTPException(502, "로그아웃에 실패했습니다. 다시 시도하세요.")
-    response.delete_cookie(COOKIE, httponly=True, samesite="lax")
+    response.delete_cookie(COOKIE, httponly=True, samesite="lax", secure=is_https(request))
     return {"ok": True}
 
 
-@app.post("/chat", dependencies=[Depends(require_frontend), Depends(current_user)])
+@router.post("/chat", dependencies=[Depends(require_frontend), Depends(current_user)])
 def chat(data: Question):
     question = data.question.strip()
 
@@ -172,3 +197,7 @@ def chat(data: Question):
         return {"answer": f"{CURRENCIES[country]}입니다."}
 
     return {"answer": "해당 정보가 없습니다."}
+
+
+app.include_router(router)
+app.include_router(router, prefix="/api")
