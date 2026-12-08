@@ -69,7 +69,7 @@ export function AdminPage({ userEmail, onGoHome, onUnauthorized }: AdminPageProp
                 onClick={() => setTab(item.id)}
                 className={`w-full px-3 py-2 text-left text-sm transition-colors ${
                   active
-                    ? "bg-slate-200 font-semibold text-foreground"
+                    ? "bg-accent font-semibold text-accent-foreground"
                     : "text-foreground/80 hover:bg-muted/60"
                 }`}
               >

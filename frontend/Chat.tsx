@@ -61,7 +61,7 @@ export function Chat({ onUnauthorized }: ChatProps) {
           <br />
           도와드릴까요?
         </h1>
-        <form onSubmit={sendQuestion} className="flex flex-1 items-center gap-4">
+        <form onSubmit={sendQuestion} className="flex flex-1 flex-col gap-3 rounded-2xl border bg-card p-3 text-card-foreground focus-within:border-ring">
           <textarea
             id="question"
             aria-label="질문"
@@ -69,9 +69,9 @@ export function Chat({ onUnauthorized }: ChatProps) {
             value={question}
             onChange={(event) => setQuestion(event.target.value)}
             required
-            className="h-full min-h-[260px] flex-1 resize-none border border-foreground/40 bg-background p-4 text-sm outline-none placeholder:text-muted-foreground focus:border-ring"
+            className="min-h-48 w-full flex-1 resize-none rounded-lg bg-transparent p-2 text-sm outline-none placeholder:text-muted-foreground"
           />
-          <Button disabled={sending} type="submit" variant="outline" className="shrink-0 px-5">
+          <Button disabled={sending} type="submit" size="lg" className="self-end px-5">
             {sending ? "응답 중" : "전송"}
           </Button>
         </form>
@@ -82,7 +82,7 @@ export function Chat({ onUnauthorized }: ChatProps) {
         role="log"
         aria-label="대화 기록"
         tabIndex={-1}
-        className="flex min-h-[320px] flex-col overflow-y-auto border border-foreground/40 p-6 [overflow-wrap:anywhere]"
+        className="flex min-h-[320px] flex-col overflow-y-auto rounded-2xl border bg-card p-6 text-card-foreground [overflow-wrap:anywhere]"
       >
         {messages.length === 0 && !sending ? (
           <div className="flex flex-1 items-center justify-center text-3xl font-medium">
@@ -102,7 +102,7 @@ export function Chat({ onUnauthorized }: ChatProps) {
                     width: "fit-content",
                     maxWidth: "80%",
                     marginLeft: "auto",
-                    background: "#edf2f7",
+                    background: "var(--muted)",
                     borderRadius: 12,
                     padding: "8px 12px",
                   }),

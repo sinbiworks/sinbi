@@ -1,0 +1,146 @@
+import { useState } from "react";
+import type { FormEvent } from "react";
+import { Ship } from "lucide-react";
+import titanicHero from "../assets/titanic-hero.jpg";
+import { Button } from "./ui/button";
+
+const STEPS = ["데이터 탐색", "전처리", "모델 학습", "생존 예측"];
+
+const DATA_SUMMARY = [
+  { label: "학습 데이터", value: "891명" },
+  { label: "테스트 데이터", value: "418명" },
+  { label: "학습 데이터 생존자", value: "342명" },
+  { label: "학습 데이터 생존율", value: "38.4%" },
+];
+
+const MODEL_ACCURACIES = [
+  { name: "Logistic Regression", accuracy: 79 },
+  { name: "Decision Tree", accuracy: 77 },
+  { name: "Random Forest", accuracy: 82 },
+  { name: "KNN", accuracy: 75 },
+];
+
+const FIELD_CLASS =
+  "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+export function TitanicPage() {
+  const [survives, setSurvives] = useState(true);
+
+  function predict(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+
+    // 실습 화면에서만 사용하는 더미 규칙입니다.
+    const exampleFactors = [
+      fields.get("sex") === "female",
+      Number(fields.get("age")) < 18,
+      fields.get("passengerClass") === "1",
+    ];
+    setSurvives(exampleFactors.filter(Boolean).length >= 2);
+  }
+
+  return (
+    <main aria-labelledby="titanic-title" className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-4 px-6 pt-3 pb-8">
+      <section className="grid items-center gap-5 rounded-2xl border bg-card p-4 text-card-foreground sm:p-5 md:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
+        <div>
+          <div className="flex items-center gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-muted text-foreground">
+              <Ship className="size-5" aria-hidden="true" />
+            </span>
+            <div>
+              <h1 id="titanic-title" className="text-2xl font-bold tracking-tight sm:text-3xl">
+                타이타닉 생존자 예측
+              </h1>
+              <p className="mt-1 text-sm text-muted-foreground">Titanic · Machine Learning Project</p>
+            </div>
+          </div>
+          <ol aria-label="실습 단계" className="mt-5 grid grid-cols-2 gap-2.5 border-t pt-4 sm:grid-cols-4 md:grid-cols-2 lg:grid-cols-4">
+            {STEPS.map((step, index) => (
+              <li key={step} className="flex items-center gap-2 text-sm">
+                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-muted text-xs font-semibold tabular-nums">
+                  {index + 1}
+                </span>
+                {step}
+              </li>
+            ))}
+          </ol>
+        </div>
+        <img
+          src={titanicHero}
+          alt="밤바다에서 기울어진 타이타닉호와 주변 구명정을 그린 그림"
+          width={590}
+          height={382}
+          fetchPriority="high"
+          className="mx-auto h-auto w-full max-w-sm rounded-xl md:mr-0"
+        />
+      </section>
+
+      <dl aria-label="타이타닉 예시 데이터 요약" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {DATA_SUMMARY.map(({ label, value }) => (
+          <div key={label} className="rounded-xl border bg-card px-4 py-3 text-card-foreground">
+            <dt className="text-sm text-muted-foreground">{label}</dt>
+            <dd className="mt-1 text-2xl font-bold tracking-tight tabular-nums">{value}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <section aria-labelledby="model-comparison" className="min-w-0 rounded-xl border bg-card p-4 text-card-foreground sm:p-5">
+          <h2 id="model-comparison" className="text-lg font-semibold">알고리즘 성능 비교</h2>
+          <p className="mt-1 text-sm text-muted-foreground">정확도 · 예시 데이터</p>
+          <ul className="mt-4 grid gap-3.5">
+            {MODEL_ACCURACIES.map(({ name, accuracy }) => (
+              <li key={name}>
+                <div className="mb-1.5 flex items-center justify-between gap-2 text-sm">
+                  <span>{name}</span>
+                  <span className="font-medium tabular-nums">{accuracy}%</span>
+                </div>
+                <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-muted">
+                  <div
+                    className="h-full rounded-full bg-sky-700 dark:bg-sky-400"
+                    style={{ width: `${accuracy}%` }}
+                  />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section aria-labelledby="survival-prediction" className="min-w-0 rounded-xl border bg-card p-4 text-card-foreground sm:p-5">
+          <h2 id="survival-prediction" className="text-lg font-semibold">나의 생존 가능성 예측</h2>
+          <p className="mt-1 text-sm text-muted-foreground">내가 타이타닉에 탑승했다면?</p>
+          <form onSubmit={predict} className="mt-4 grid gap-3">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <label className="grid min-w-0 gap-1.5 text-sm font-medium">
+                성별
+                <select name="sex" defaultValue="female" className={FIELD_CLASS}>
+                  <option value="female">여성</option>
+                  <option value="male">남성</option>
+                </select>
+              </label>
+              <label className="grid min-w-0 gap-1.5 text-sm font-medium">
+                나이
+                <input name="age" type="number" min={0} max={120} step="any" defaultValue={25} required className={FIELD_CLASS} />
+              </label>
+              <label className="grid min-w-0 gap-1.5 text-sm font-medium">
+                객실 등급
+                <select name="passengerClass" defaultValue="1" className={FIELD_CLASS}>
+                  <option value="1">1등석</option>
+                  <option value="2">2등석</option>
+                  <option value="3">3등석</option>
+                </select>
+              </label>
+            </div>
+            <Button type="submit" size="lg" className="w-full">생존 예측하기</Button>
+          </form>
+          <div role="status" className="mt-3 rounded-lg border bg-muted/50 px-3 py-2.5 text-center">
+            <p className="text-sm text-muted-foreground">예측 결과 예시</p>
+            <p className={`mt-1 text-xl font-bold ${survives ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"}`}>
+              {survives ? "생존" : "미생존"}
+            </p>
+          </div>
+        </section>
+      </div>
+    </main>
+  );
+}
