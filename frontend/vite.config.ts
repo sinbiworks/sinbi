@@ -9,6 +9,14 @@ export default defineConfig({
       "@": path.resolve(import.meta.dirname, "."),
     },
   },
+  build: {
+    rolldownOptions: {
+      input: [
+        path.resolve(import.meta.dirname, "index.html"),
+        path.resolve(import.meta.dirname, "titanic.html"),
+      ],
+    },
+  },
   server: {
     proxy: {
       "/api/": {
