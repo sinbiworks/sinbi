@@ -14,6 +14,7 @@ import xIcon from "./assets/social/x.svg";
 import youtubeIcon from "./assets/social/youtube.svg";
 import titanicIcon from "./assets/titanic.png";
 import { ContactMailDialog } from "@/components/ContactMailDialog";
+import { SiteShortcuts } from "@/components/SiteShortcuts";
 import { Button } from "@/components/ui/button";
 
 const MENU_ITEM_CLASS =
@@ -127,7 +128,7 @@ function App() {
                     align="start"
                     sideOffset={8}
                     collisionPadding={12}
-                    className="z-50 w-96 max-w-[calc(100vw-1.5rem)] rounded-xl border bg-popover p-1.5 text-popover-foreground shadow-lg"
+                    className="z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] w-96 max-w-[calc(100vw-1.5rem)] overflow-y-auto overscroll-contain rounded-xl border bg-popover p-1.5 text-popover-foreground shadow-lg"
                     onCloseAutoFocus={(event) => {
                       if (!openMailAfterMenuClose.current) return;
                       event.preventDefault();
@@ -180,6 +181,7 @@ function App() {
                         메일
                       </DropdownMenu.Item>
                     </DropdownMenu.Group>
+                    <SiteShortcuts />
                   </DropdownMenu.Content>
                 </DropdownMenu.Portal>
               </DropdownMenu.Root>
