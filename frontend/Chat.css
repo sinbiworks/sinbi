@@ -1,0 +1,40 @@
+.sinbi-nameplate {
+  position: relative;
+  width: min(100%, 20rem);
+  margin-inline: auto;
+  padding: 0 1.75rem 0.65rem 0.6rem;
+  filter: drop-shadow(0 14px 16px rgb(0 0 0 / 22%));
+}
+
+.sinbi-nameplate::before {
+  position: absolute;
+  inset: 0 0.5rem 0.65rem auto;
+  width: 3.25rem;
+  background: linear-gradient(110deg, #c9a97e, #8a6347 78%);
+  clip-path: polygon(31% 0, 100% 100%, 62% 100%);
+  content: "";
+}
+
+.sinbi-nameplate::after {
+  position: absolute;
+  inset: auto 0 0.65rem;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #b18a5d 12%, #c9a980 81%, transparent);
+  content: "";
+}
+
+.sinbi-nameplate-face {
+  position: relative;
+  display: grid;
+  aspect-ratio: 2.45;
+  place-items: center;
+  border-top: 1px solid #fff7e8;
+  background: linear-gradient(150deg, #fff8e7, #f4e5c8 64%, #e8cfa6);
+  color: #493224;
+  clip-path: polygon(6% 0, 94% 0, 100% 100%, 0 100%);
+  font-family: "Batang", "Noto Serif KR", serif;
+  font-size: clamp(2.3rem, 4.4vw, 3.25rem);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-indent: 0.12em;
+}

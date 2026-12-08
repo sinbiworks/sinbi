@@ -1,17 +1,17 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Ship } from "lucide-react";
+import { api } from "../api";
 import titanicHero from "../assets/titanic-hero.jpg";
 import { Button } from "./ui/button";
 
-const STEPS = ["데이터 탐색", "전처리", "모델 학습", "생존 예측"];
-
-const DATA_SUMMARY = [
-  { label: "학습 데이터", value: "891명" },
-  { label: "테스트 데이터", value: "418명" },
-  { label: "학습 데이터 생존자", value: "342명" },
-  { label: "학습 데이터 생존율", value: "38.4%" },
-];
+type TitanicSummary = {
+  steps: string[];
+  train_count: number;
+  test_count: number;
+  survivor_count: number;
+  survival_rate: number;
+};
 
 const MODEL_ACCURACIES = [
   { name: "Logistic Regression", accuracy: 79 },
@@ -25,6 +25,31 @@ const FIELD_CLASS =
 
 export function TitanicPage() {
   const [survives, setSurvives] = useState(true);
+  const [summary, setSummary] = useState<TitanicSummary | null>(null);
+  const [summaryError, setSummaryError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    api<TitanicSummary>("/titanic")
+      .then((data) => {
+        if (active) setSummary(data);
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setSummaryError(error instanceof Error ? error.message : "타이타닉 데이터 요약을 불러오지 못했습니다.");
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const summaryCards = summary && [
+    { label: "학습 데이터", value: `${summary.train_count.toLocaleString("ko-KR")}명` },
+    { label: "테스트 데이터", value: `${summary.test_count.toLocaleString("ko-KR")}명` },
+    { label: "학습 데이터 생존자", value: `${summary.survivor_count.toLocaleString("ko-KR")}명` },
+    { label: "학습 데이터 생존율", value: `${summary.survival_rate.toLocaleString("ko-KR", { maximumFractionDigits: 1 })}%` },
+  ];
 
   function predict(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -54,16 +79,18 @@ export function TitanicPage() {
               <p className="mt-1 text-sm text-muted-foreground">Titanic · Machine Learning Project</p>
             </div>
           </div>
-          <ol aria-label="실습 단계" className="mt-5 grid grid-cols-2 gap-2.5 border-t pt-4 sm:grid-cols-4 md:grid-cols-2 lg:grid-cols-4">
-            {STEPS.map((step, index) => (
-              <li key={step} className="flex items-center gap-2 text-sm">
-                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-muted text-xs font-semibold tabular-nums">
-                  {index + 1}
-                </span>
-                {step}
-              </li>
-            ))}
-          </ol>
+          {summary && (
+            <ol aria-label="실습 단계" className="mt-5 grid grid-cols-2 gap-2.5 border-t pt-4 sm:grid-cols-4 md:grid-cols-2 lg:grid-cols-4">
+              {summary.steps.map((step, index) => (
+                <li key={step} className="flex items-center gap-2 text-sm">
+                  <span className="grid size-6 shrink-0 place-items-center rounded-full bg-muted text-xs font-semibold tabular-nums">
+                    {index + 1}
+                  </span>
+                  {step}
+                </li>
+              ))}
+            </ol>
+          )}
         </div>
         <img
           src={titanicHero}
@@ -75,14 +102,20 @@ export function TitanicPage() {
         />
       </section>
 
-      <dl aria-label="타이타닉 예시 데이터 요약" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {DATA_SUMMARY.map(({ label, value }) => (
-          <div key={label} className="rounded-xl border bg-card px-4 py-3 text-card-foreground">
-            <dt className="text-sm text-muted-foreground">{label}</dt>
-            <dd className="mt-1 text-2xl font-bold tracking-tight tabular-nums">{value}</dd>
-          </div>
-        ))}
-      </dl>
+      {summaryCards ? (
+        <dl aria-label="타이타닉 데이터 요약" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {summaryCards.map(({ label, value }) => (
+            <div key={label} className="rounded-xl border bg-card px-4 py-3 text-card-foreground">
+              <dt className="text-sm text-muted-foreground">{label}</dt>
+              <dd className="mt-1 text-2xl font-bold tracking-tight tabular-nums">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : summaryError ? (
+        <p role="alert" className="text-sm text-destructive">{summaryError}</p>
+      ) : (
+        <p role="status" className="text-sm text-muted-foreground">타이타닉 데이터 요약을 불러오는 중입니다.</p>
+      )}
 
       <div className="grid gap-4 md:grid-cols-2">
         <section aria-labelledby="model-comparison" className="min-w-0 rounded-xl border bg-card p-4 text-card-foreground sm:p-5">
