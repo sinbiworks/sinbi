@@ -1,3 +1,4 @@
+import { ExternalLink } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import awsIcon from "../assets/sites/aws.ico";
 import chatgptIcon from "../assets/sites/chatgpt.png";
@@ -42,7 +43,6 @@ const SITE_CATEGORIES = [
       { label: "Kubernetes", href: "https://kubernetes.io/", icon: kubernetesIcon },
       { label: "AWS", href: "https://aws.amazon.com/", icon: awsIcon },
       { label: "Supabase", href: "https://supabase.com/", icon: supabaseIcon },
-      { label: "랭쿡", href: "https://langcook.com/", icon: langcookIcon },
     ],
   },
   {
@@ -54,6 +54,8 @@ const SITE_CATEGORIES = [
         href: "https://news.google.com/topics/CAAqKAgKIiJDQkFTRXdvSkwyMHZNR1ptZHpWbUVnSnJieG9DUzFJb0FBUAE?hl=ko&gl=KR&ceid=KR%3Ako",
         icon: googleNewsIcon,
       },
+      { label: "랭쿡", href: "https://langcook.com/", icon: langcookIcon },
+      { label: "내비서", href: "https://www.naebiseo.com/", icon: null },
     ],
   },
 ];
@@ -73,7 +75,11 @@ export function SiteShortcuts() {
           >
             <a href={href} target="_blank" rel="noopener noreferrer">
               <span className="grid size-6 shrink-0 place-items-center rounded-md bg-muted dark:bg-white">
-                <img src={icon} alt="" width={16} height={16} className="size-4 object-contain" />
+                {icon ? (
+                  <img src={icon} alt="" width={16} height={16} className="size-4 object-contain" />
+                ) : (
+                  <ExternalLink aria-hidden="true" className="size-4 text-slate-700" />
+                )}
               </span>
               {label}
             </a>

@@ -5,9 +5,10 @@ import { AdminPage } from "./AdminPage";
 import { Chat } from "./Chat";
 import { LoginForm } from "./LoginForm";
 import { api } from "./api";
-import titanicHero from "./assets/titanic-hero.jpg";
+import { SiteFooter } from "@/components/SiteFooter";
 import { SiteNavigation, TITANIC_PATH } from "@/components/SiteNavigation";
 import type { SitePage } from "@/components/SiteNavigation";
+import { TitanicPage } from "@/components/TitanicPage";
 import { Button } from "@/components/ui/button";
 
 function getCurrentPage(): SitePage {
@@ -148,43 +149,11 @@ function App() {
           onUnauthorized={handleUnauthorized}
         />
       )}
-      {page === "titanic" && (
-        <main aria-labelledby="titanic-title" className="mx-auto w-full max-w-6xl flex-1 px-6 pt-3 pb-5">
-          <section className="mx-auto max-w-4xl overflow-hidden rounded-xl">
-            <h1 id="titanic-title" className="sr-only">타이타닉</h1>
-            <img
-              src={titanicHero}
-              alt="밤바다에서 기울어진 타이타닉호와 주변 구명정을 그린 그림"
-              width={590}
-              height={382}
-              fetchPriority="high"
-              className="block h-auto w-full"
-            />
-          </section>
-        </main>
-      )}
-      <main hidden={page !== "main"} className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-6 pt-3 pb-5">
+      {page === "titanic" && <TitanicPage />}
+      <main className={`mx-auto w-full max-w-6xl flex-1 flex-col px-6 pt-3 pb-6 ${page === "main" ? "flex" : "hidden"}`}>
         <Chat key={userEmail} onUnauthorized={handleUnauthorized} />
-        <section aria-label="하단 영역" className="h-28 w-full shrink-0 border border-foreground/40 p-4">
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <h4 style={{ margin: 0 }}>Quiz 01. 타이타닉호에 탄 승객은 총 몇 명인가요?</h4>
-
-          <button
-            type="button"
-            style={{
-            background: "transparent",
-            border: "1px solid currentColor",
-            color: "inherit",
-            padding: "4px 8px",
-            whiteSpace: "nowrap",
-            cursor: "pointer",
-      }}
-        >
-          정답 확인
-          </button>
-</div>
-        </section>
       </main>
+      <SiteFooter />
     </div>
   );
 }

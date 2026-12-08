@@ -1,12 +1,7 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { MouseEvent } from "react";
-import { LayoutDashboard, LogIn, LogOut, Mail, Menu } from "lucide-react";
+import { LayoutDashboard, LogIn, LogOut, Mail, Menu, Moon, Sun } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
-import facebookIcon from "../assets/social/facebook.svg";
-import instagramIcon from "../assets/social/instagram.svg";
-import threadsIcon from "../assets/social/threads.svg";
-import xIcon from "../assets/social/x.svg";
-import youtubeIcon from "../assets/social/youtube.svg";
 import titanicIcon from "../assets/titanic.png";
 import { ContactMailDialog } from "./ContactMailDialog";
 import { SiteShortcuts } from "./SiteShortcuts";
@@ -15,18 +10,9 @@ import { Button } from "./ui/button";
 export type SitePage = "main" | "login" | "admin" | "titanic";
 export const TITANIC_PATH = "/titanic.html";
 
+const THEME_STORAGE_KEY = "sinbi-theme";
 const MENU_ITEM_CLASS =
   "flex cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-sm outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50";
-const SHORTCUT_CLASS =
-  "flex min-w-0 cursor-pointer flex-col items-center gap-1.5 rounded-lg px-0.5 py-2 text-center text-[11px] whitespace-nowrap outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground";
-const SHORTCUT_ICON_CLASS = "grid size-8 place-items-center rounded-lg bg-muted";
-const SOCIAL_LINKS = [
-  { label: "유튜브", href: "https://www.youtube.com/@sinbiworks", icon: youtubeIcon },
-  { label: "인스타그램", href: "https://www.instagram.com/sinbiworks/", icon: instagramIcon },
-  { label: "X", href: "https://x.com/sinbiworks", icon: xIcon },
-  { label: "스레드", href: "https://www.threads.com/@sinbiworks", icon: threadsIcon },
-  { label: "페이스북", href: "https://www.facebook.com/profile.php?id=61597307461690", icon: facebookIcon },
-];
 
 type SiteNavigationProps = {
   page: SitePage;
@@ -41,8 +27,25 @@ export function SiteNavigation({
   page, userEmail, loggingOut, onNavigate, onConversation, onLogout,
 }: SiteNavigationProps) {
   const [mailOpen, setMailOpen] = useState(false);
+  const [isDark, setIsDark] = useState(() => {
+    try {
+      return window.localStorage.getItem(THEME_STORAGE_KEY) !== "light";
+    } catch {
+      return true;
+    }
+  });
   const menuButton = useRef<HTMLButtonElement>(null);
   const openMailAfterMenuClose = useRef(false);
+  const themeLabel = isDark ? "라이트 모드로 전환" : "다크 모드로 전환";
+
+  useLayoutEffect(() => {
+    document.documentElement.classList.toggle("dark", isDark);
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, isDark ? "dark" : "light");
+    } catch {
+      // 저장할 수 없는 브라우저에서도 현재 테마는 적용합니다.
+    }
+  }, [isDark]);
 
   function followPageLink(event: MouseEvent<HTMLAnchorElement>, nextPage: SitePage) {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -54,7 +57,7 @@ export function SiteNavigation({
     <header className="sticky top-0 z-40 bg-background">
       <nav
         aria-label="주 내비게이션"
-        className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-6 pt-5 pb-3"
+        className="relative mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2 pt-5 pr-17 pb-3 pl-6"
       >
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <div className="flex items-center gap-2.5">
@@ -97,31 +100,13 @@ export function SiteNavigation({
                       로그인
                     </DropdownMenu.Item>
                   )}
-                  <DropdownMenu.Separator className="my-1 h-px bg-border" />
-                  <DropdownMenu.Label className="px-2.5 pt-1.5 pb-1 text-xs text-muted-foreground">
-                    바로가기
-                  </DropdownMenu.Label>
-                  <DropdownMenu.Group className="grid grid-cols-3 gap-0.5 sm:grid-cols-6">
-                    {SOCIAL_LINKS.map(({ label, href, icon }) => (
-                      <DropdownMenu.Item asChild key={label} className={SHORTCUT_CLASS}>
-                        <a href={href} target="_blank" rel="noopener noreferrer">
-                          <span className={SHORTCUT_ICON_CLASS}>
-                            <img src={icon} alt="" width={18} height={18} className="dark:invert" />
-                          </span>
-                          {label}
-                        </a>
-                      </DropdownMenu.Item>
-                    ))}
-                    <DropdownMenu.Item
-                      className={SHORTCUT_CLASS}
-                      onSelect={() => { openMailAfterMenuClose.current = true; }}
-                    >
-                      <span className={SHORTCUT_ICON_CLASS}>
-                        <Mail className="size-[18px]" aria-hidden="true" />
-                      </span>
-                      메일
-                    </DropdownMenu.Item>
-                  </DropdownMenu.Group>
+                  <DropdownMenu.Item
+                    className={MENU_ITEM_CLASS}
+                    onSelect={() => { openMailAfterMenuClose.current = true; }}
+                  >
+                    <Mail className="size-4 shrink-0" aria-hidden="true" />
+                    메일
+                  </DropdownMenu.Item>
                   <SiteShortcuts />
                 </DropdownMenu.Content>
               </DropdownMenu.Portal>
@@ -148,7 +133,7 @@ export function SiteNavigation({
           </Button>
         </div>
 
-        <div className="flex min-w-0 flex-wrap items-center gap-3">
+        <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-3">
           <Button variant="outline" type="button" onClick={onConversation}>
             대화기록
           </Button>
@@ -168,6 +153,17 @@ export function SiteNavigation({
             </Button>
           )}
         </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          className="absolute top-5 right-6"
+          aria-label={themeLabel}
+          title={themeLabel}
+          onClick={() => setIsDark((current) => !current)}
+        >
+          {isDark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+        </Button>
       </nav>
 
       <ContactMailDialog
