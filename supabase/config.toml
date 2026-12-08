@@ -1,0 +1,4 @@
+project_id = "sinbi"
+
+[functions.contact-mail]
+verify_jwt = false
