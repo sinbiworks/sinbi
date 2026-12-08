@@ -56,11 +56,11 @@ export function Chat({ onUnauthorized }: ChatProps) {
   return (
     <div className="grid min-h-0 flex-1 grid-cols-1 gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)]">
       <div className="flex flex-col gap-5">
-        <h2 className="text-3xl font-semibold leading-snug tracking-tight">
+        <h1 className="text-3xl font-semibold leading-snug tracking-tight">
           오늘은 무엇을
           <br />
           도와드릴까요?
-        </h2>
+        </h1>
         <form onSubmit={sendQuestion} className="flex flex-1 items-center gap-4">
           <textarea
             id="question"

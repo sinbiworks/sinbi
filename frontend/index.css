@@ -131,7 +131,7 @@
 
 @layer components {
   .login-screen {
-    @apply flex min-h-svh w-full items-center justify-center p-6;
+    @apply flex w-full flex-1 items-center justify-center p-6;
   }
 
   .login-card {

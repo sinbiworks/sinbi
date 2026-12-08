@@ -20,15 +20,10 @@ const NAV_ITEMS: { id: AdminTab; label: string }[] = [
 type AdminPageProps = {
   userEmail: string;
   onGoHome: () => void;
-  onLogout: () => void;
   onUnauthorized: (message: string) => void;
-  loggingOut: boolean;
-  logoutError: string;
 };
 
-export function AdminPage({
-  userEmail, onGoHome, onLogout, onUnauthorized, loggingOut, logoutError,
-}: AdminPageProps) {
+export function AdminPage({ userEmail, onGoHome, onUnauthorized }: AdminPageProps) {
   const [tab, setTab] = useState<AdminTab>("home");
   const [inquiries, setInquiries] = useState<Inquiry[] | null>(null);
   const [inquiryError, setInquiryError] = useState("");
@@ -59,7 +54,7 @@ export function AdminPage({
     NAV_ITEMS.find((item) => item.id === tab)?.label ?? "관리 홈";
 
   return (
-    <div className="flex min-h-dvh w-full bg-background text-foreground">
+    <div className="flex w-full flex-1 bg-background text-foreground">
       <aside className="flex w-56 shrink-0 flex-col border-r border-foreground/40 p-5">
         <div className="border border-foreground/40 bg-muted/60 px-3 py-2.5 text-center text-sm font-semibold">
           신비 관리실
@@ -88,17 +83,11 @@ export function AdminPage({
       <main className="flex flex-1 flex-col p-8 md:p-10">
         <header className="flex items-center justify-between gap-4">
           <h1 className="text-2xl font-bold tracking-tight">{currentTitle}</h1>
-          <div className="flex gap-2">
-            <Button variant="outline" type="button" onClick={onGoHome}>
-              메인으로
-            </Button>
-            <Button variant="outline" type="button" onClick={onLogout} disabled={loggingOut}>
-              {loggingOut ? "로그아웃 중…" : "로그아웃"}
-            </Button>
-          </div>
+          <Button variant="outline" type="button" onClick={onGoHome}>
+            메인으로
+          </Button>
         </header>
 
-        {logoutError && <p role="alert" className="mt-4 text-sm text-destructive">{logoutError}</p>}
         {tab !== "members" && !inquiries && (
           inquiryError
             ? <p role="alert" className="mt-4 text-sm text-destructive">{inquiryError}</p>
