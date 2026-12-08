@@ -1,13 +1,15 @@
+from base64 import b64decode
 from datetime import datetime
 import os
 from pathlib import Path
 import re
+from typing import Annotated
 
 import httpx
 from dotenv import load_dotenv
 from fastapi import APIRouter, Cookie, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, EmailStr, Field, StringConstraints, UUID4, ValidationError
 
 # 로컬 실행은 main:app, Vercel 진입점은 backend.main:app을 가져옵니다.
 if __name__ == "main":
@@ -105,6 +107,26 @@ class Question(BaseModel):
     question: str
 
 
+CONTACT_ATTACHMENT_LIMIT = 3 * 1024 * 1024
+CONTACT_ATTACHMENT_EXTENSIONS = {
+    ".avif", ".bmp", ".gif", ".heic", ".heif", ".jpeg", ".jpg", ".png",
+    ".tif", ".tiff", ".webp", ".pdf", ".txt", ".doc", ".docx", ".hwp", ".hwpx",
+}
+CONTACT_SEND_ERROR = "메일을 발송하지 못했습니다. 잠시 후 다시 시도하거나 메일 앱을 이용해 주세요."
+
+
+class ContactAttachment(BaseModel):
+    filename: str = Field(min_length=1, max_length=120, pattern=r"^[^/\\\x00-\x1f\x7f]+$")
+    content: str
+
+
+class ContactMail(BaseModel):
+    reply_to: EmailStr
+    message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
+    request_id: UUID4
+    attachments: list[ContactAttachment] = Field(default_factory=list)
+
+
 def is_https(request: Request) -> bool:
     proto = request.headers.get("x-forwarded-proto") or request.url.scheme
     return proto == "https"
@@ -125,6 +147,55 @@ def require_frontend(request: Request):
     if origin in FRONTEND_ORIGINS or is_same_origin(request, origin):
         return
     raise HTTPException(403, "허용되지 않은 요청입니다.")
+
+
+@router.post("/contact-mail", dependencies=[Depends(require_frontend)])
+async def send_contact_mail(data: ContactMail):
+    if len(data.attachments) > 3:
+        raise HTTPException(422, "첨부파일은 최대 3개까지 보낼 수 있습니다.")
+
+    total_bytes = 0
+    for attachment in data.attachments:
+        if Path(attachment.filename).suffix.lower() not in CONTACT_ATTACHMENT_EXTENSIONS:
+            raise HTTPException(422, "지원하지 않는 첨부파일 형식입니다.")
+        if len(attachment.content) > (CONTACT_ATTACHMENT_LIMIT // 3) * 4:
+            raise HTTPException(413, "첨부파일의 총 용량은 3MB까지입니다.")
+        try:
+            decoded = b64decode(attachment.content, validate=True)
+        except ValueError as error:
+            raise HTTPException(422, "첨부파일을 읽을 수 없습니다.") from error
+        if not decoded:
+            raise HTTPException(422, "빈 파일은 첨부할 수 없습니다.")
+        total_bytes += len(decoded)
+        if total_bytes > CONTACT_ATTACHMENT_LIMIT:
+            raise HTTPException(413, "첨부파일의 총 용량은 3MB까지입니다.")
+
+    url = os.getenv("SUPABASE_URL")
+    key = os.getenv("CONTACT_MAIL_KEY")
+    if not url or not key:
+        raise HTTPException(503, "직접 발송 설정이 필요합니다. 메일 앱을 이용해 주세요.")
+
+    try:
+        async with httpx.AsyncClient(timeout=12) as client:
+            result = await client.post(
+                f"{url.rstrip('/')}/functions/v1/contact-mail",
+                headers={"x-contact-mail-key": key},
+                json=data.model_dump(mode="json"),
+            )
+    except httpx.RequestError as error:
+        raise HTTPException(502, CONTACT_SEND_ERROR) from error
+
+    if result.status_code == 429:
+        raise HTTPException(429, "발송 요청이 많습니다. 잠시 후 다시 시도해 주세요.")
+    if result.status_code == 503:
+        raise HTTPException(503, "직접 발송 설정이 필요합니다. 메일 앱을 이용해 주세요.")
+    try:
+        sent = result.is_success and result.json() == {"ok": True}
+    except ValueError:
+        sent = False
+    if not sent:
+        raise HTTPException(502, CONTACT_SEND_ERROR)
+    return {"ok": True}
 
 
 async def auth_request(method: str, path: str, *, token=None, body=None):
