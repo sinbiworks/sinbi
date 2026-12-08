@@ -11,6 +11,11 @@ from fastapi import APIRouter, Cookie, Depends, FastAPI, HTTPException, Request,
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, EmailStr, Field, StringConstraints, UUID4, ValidationError
 
+if __package__:
+    from .titanic.controller.titanic_controller import router as titanic_router
+else:
+    from titanic.controller.titanic_controller import router as titanic_router
+
 # 로컬 실행은 main:app, Vercel 진입점은 backend.main:app을 가져옵니다.
 if __name__ == "main":
     load_dotenv(Path(__file__).with_name(".env"))
@@ -303,5 +308,6 @@ def chat(data: Question):
     return {"answer": "해당 정보가 없습니다."}
 
 
+router.include_router(titanic_router)
 app.include_router(router)
 app.include_router(router, prefix="/api")
