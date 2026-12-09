@@ -1,0 +1,6 @@
+customer_id,birth_year,birth_month,birth_day,calendar_type,is_leap_month,birth_hour,birth_minute,birth_city,birth_longitude_deg,gender
+SAJU-001,1996,2,29,solar,,9,35,서울,126.98,female
+SAJU-002,1998,11,7,solar,,23,58,부산,129.08,male
+SAJU-003,2001,4,12,lunar,false,0,3,대전,127.38,female
+SAJU-004,2001,4,12,lunar,true,23,10,제주,126.53,male
+SAJU-005,2003,8,15,solar,,14,42,인천,126.71,female

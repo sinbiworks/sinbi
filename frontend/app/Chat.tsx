@@ -1,26 +1,24 @@
-import { useEffect, useRef, useState } from "react";
+"use client";
+
+import { useEffect, useRef } from "react";
 import type { FormEvent } from "react";
+import { useSiteStore } from "@/components/SiteProvider";
 import { Button } from "@/components/ui/button";
-import { api, ApiError } from "./api";
-import "./Chat.css";
-
-type Message = { role: "나" | "신비" | "오류"; text: string };
-
-type ChatResponse = { answer: string };
-
-type ChatProps = {
-  onUnauthorized?: (message: string) => void;
-};
+import { Textarea } from "@/components/ui/textarea";
+import "./chat.css";
 
 const EXAMPLE_QUESTIONS = [
   { label: "발표 준비", text: "내일 발표 준비 순서를 정리해 줘" },
   { label: "할 일 정리", text: "오늘 할 일을 우선순위별로 정리하고 싶어" },
 ];
 
-export function Chat({ onUnauthorized }: ChatProps) {
-  const [question, setQuestion] = useState("");
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [sending, setSending] = useState(false);
+export function Chat() {
+  const question = useSiteStore((state) => state.question);
+  const messages = useSiteStore((state) => state.messages);
+  const sending = useSiteStore((state) => state.sending);
+  const checkingSession = useSiteStore((state) => state.checkingSession);
+  const setQuestion = useSiteStore((state) => state.setQuestion);
+  const sendQuestion = useSiteStore((state) => state.sendQuestion);
 
   const questionField = useRef<HTMLTextAreaElement>(null);
   const latestQuestion = useRef<HTMLElement>(null);
@@ -35,34 +33,9 @@ export function Chat({ onUnauthorized }: ChatProps) {
     questionField.current?.focus();
   }
 
-  async function sendQuestion(event: FormEvent<HTMLFormElement>) {
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const text = question.trim();
-    if (!text || sending) return;
-
-    setMessages((previous) => [...previous, { role: "나", text }]);
-    setQuestion("");
-    setSending(true);
-
-    try {
-      const { answer } = await api<ChatResponse>("/chat", { question: text });
-      setMessages((previous) => [
-        ...previous,
-        { role: "신비", text: answer },
-      ]);
-    } catch (error) {
-      const detail = error instanceof Error ? error.message : "요청에 실패했습니다.";
-      if (error instanceof ApiError && error.status === 401 && onUnauthorized) {
-        onUnauthorized(detail);
-        return;
-      }
-      setMessages((previous) => [
-        ...previous,
-        { role: "오류", text: detail },
-      ]);
-    } finally {
-      setSending(false);
-    }
+    void sendQuestion();
   }
 
   return (
@@ -118,8 +91,8 @@ export function Chat({ onUnauthorized }: ChatProps) {
           <br />
           도와드릴까요?
         </h1>
-        <form onSubmit={sendQuestion} className="flex h-28 flex-col gap-1.5 rounded-2xl border border-input bg-card p-2.5 text-card-foreground focus-within:border-ring">
-          <textarea
+        <form onSubmit={submit} className="flex h-28 flex-col gap-1.5 rounded-2xl border border-input bg-card p-2.5 text-card-foreground focus-within:border-ring">
+          <Textarea
             ref={questionField}
             id="question"
             aria-label="질문"
@@ -127,10 +100,10 @@ export function Chat({ onUnauthorized }: ChatProps) {
             value={question}
             onChange={(event) => setQuestion(event.target.value)}
             required
-            className="min-h-0 w-full flex-1 resize-none rounded-lg bg-transparent px-2 py-1 text-sm leading-relaxed outline-none placeholder:text-muted-foreground"
+            className="field-sizing-fixed min-h-0 flex-1 resize-none rounded-lg border-0 bg-transparent px-2 py-1 text-sm leading-relaxed focus-visible:ring-0 dark:bg-transparent"
           />
           <Button
-            disabled={sending || !question.trim()}
+            disabled={checkingSession || sending || !question.trim()}
             type="submit"
             className="self-end bg-[#f3e5ca] px-4 text-[#3f2a20] hover:bg-[#fff3da]"
           >

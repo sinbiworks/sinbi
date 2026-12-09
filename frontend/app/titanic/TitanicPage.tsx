@@ -1,9 +1,13 @@
+"use client";
+
+import Image from "next/image";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Ship } from "lucide-react";
-import { api } from "../api";
-import titanicHero from "../assets/titanic-hero.jpg";
-import { Button } from "./ui/button";
+import titanicHero from "@/assets/titanic-hero.jpg";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { api } from "@/lib/api";
 
 type TitanicSummary = {
   steps: string[];
@@ -24,7 +28,9 @@ const FIELD_CLASS =
   "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 export function TitanicPage() {
-  const [survives, setSurvives] = useState(true);
+  const [survives, setSurvives] = useState<boolean | null>(null);
+  const [predicting, setPredicting] = useState(false);
+  const [predictionError, setPredictionError] = useState("");
   const [summary, setSummary] = useState<TitanicSummary | null>(null);
   const [summaryError, setSummaryError] = useState("");
 
@@ -51,17 +57,25 @@ export function TitanicPage() {
     { label: "학습 데이터 생존율", value: `${summary.survival_rate.toLocaleString("ko-KR", { maximumFractionDigits: 1 })}%` },
   ];
 
-  function predict(event: FormEvent<HTMLFormElement>) {
+  async function predict(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (predicting) return;
     const fields = new FormData(event.currentTarget);
-
-    // 실습 화면에서만 사용하는 더미 규칙입니다.
-    const exampleFactors = [
-      fields.get("sex") === "female",
-      Number(fields.get("age")) < 18,
-      fields.get("passengerClass") === "1",
-    ];
-    setSurvives(exampleFactors.filter(Boolean).length >= 2);
+    setPredicting(true);
+    setPredictionError("");
+    setSurvives(null);
+    try {
+      const prediction = await api<{ survives: boolean }>("/titanic/predict", {
+        sex: fields.get("sex"),
+        age: Number(fields.get("age")),
+        passenger_class: Number(fields.get("passengerClass")),
+      });
+      setSurvives(prediction.survives);
+    } catch (error) {
+      setPredictionError(error instanceof Error ? error.message : "예측 결과를 불러오지 못했습니다.");
+    } finally {
+      setPredicting(false);
+    }
   }
 
   return (
@@ -92,12 +106,13 @@ export function TitanicPage() {
             </ol>
           )}
         </div>
-        <img
+        <Image
           src={titanicHero}
           alt="밤바다에서 기울어진 타이타닉호와 주변 구명정을 그린 그림"
           width={590}
           height={382}
           fetchPriority="high"
+          loading="eager"
           className="mx-auto h-auto w-full max-w-sm rounded-xl md:mr-0"
         />
       </section>
@@ -153,7 +168,7 @@ export function TitanicPage() {
               </label>
               <label className="grid min-w-0 gap-1.5 text-sm font-medium">
                 나이
-                <input name="age" type="number" min={0} max={120} step="any" defaultValue={25} required className={FIELD_CLASS} />
+                <Input name="age" type="number" min={0} max={120} step="any" defaultValue={25} required className={FIELD_CLASS} />
               </label>
               <label className="grid min-w-0 gap-1.5 text-sm font-medium">
                 객실 등급
@@ -164,14 +179,19 @@ export function TitanicPage() {
                 </select>
               </label>
             </div>
-            <Button type="submit" size="lg" className="w-full">생존 예측하기</Button>
+            <Button type="submit" size="lg" className="w-full" disabled={predicting}>
+              {predicting ? "예측 중…" : "생존 예측하기"}
+            </Button>
           </form>
-          <div role="status" className="mt-3 rounded-lg border bg-muted/50 px-3 py-2.5 text-center">
-            <p className="text-sm text-muted-foreground">예측 결과 예시</p>
-            <p className={`mt-1 text-xl font-bold ${survives ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"}`}>
-              {survives ? "생존" : "미생존"}
-            </p>
-          </div>
+          {predictionError && <p role="alert" className="mt-3 text-sm text-destructive">{predictionError}</p>}
+          {survives !== null && (
+            <div role="status" className="mt-3 rounded-lg border bg-muted/50 px-3 py-2.5 text-center">
+              <p className="text-sm text-muted-foreground">예측 결과 예시</p>
+              <p className={`mt-1 text-xl font-bold ${survives ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"}`}>
+                {survives ? "생존" : "미생존"}
+              </p>
+            </div>
+          )}
         </section>
       </div>
     </main>
