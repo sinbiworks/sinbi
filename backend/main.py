@@ -3,7 +3,7 @@ from datetime import datetime
 import os
 from pathlib import Path
 import re
-from typing import Annotated
+from typing import Annotated, Literal
 
 import httpx
 from dotenv import load_dotenv
@@ -110,6 +110,16 @@ class Session(BaseModel):
 
 class Question(BaseModel):
     question: str
+
+
+class TitanicPassenger(BaseModel):
+    sex: Literal["female", "male"]
+    age: float = Field(ge=0, le=120, strict=True)
+    passenger_class: int = Field(ge=1, le=3, strict=True)
+
+
+class TitanicPrediction(BaseModel):
+    survives: bool
 
 
 CONTACT_ATTACHMENT_LIMIT = 3 * 1024 * 1024
@@ -306,6 +316,12 @@ def chat(data: Question):
         return {"answer": f"{CURRENCIES[country]}입니다."}
 
     return {"answer": "해당 정보가 없습니다."}
+
+
+@router.post("/titanic/predict", dependencies=[Depends(require_frontend)])
+def predict_titanic(data: TitanicPassenger) -> TitanicPrediction:
+    factors = (data.sex == "female", data.age < 18, data.passenger_class == 1)
+    return TitanicPrediction(survives=sum(factors) >= 2)
 
 
 router.include_router(titanic_router)

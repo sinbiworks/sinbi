@@ -1,6 +1,11 @@
+"use client";
+
+import Link from "next/link";
 import { useEffect, useState } from "react";
+import { api, ApiError } from "@/lib/api";
+import { useSiteStore } from "@/components/SiteProvider";
 import { Button } from "@/components/ui/button";
-import { api, ApiError } from "./api";
+import { LoginForm } from "../login/LoginForm";
 
 type AdminTab = "home" | "members" | "inquiries";
 
@@ -17,13 +22,23 @@ const NAV_ITEMS: { id: AdminTab; label: string }[] = [
   { id: "inquiries", label: "문의 관리" },
 ];
 
-type AdminPageProps = {
-  userEmail: string;
-  onGoHome: () => void;
-  onUnauthorized: (message: string) => void;
-};
+export function AdminPanel() {
+  const userEmail = useSiteStore((state) => state.userEmail);
+  const checkingSession = useSiteStore((state) => state.checkingSession);
 
-export function AdminPage({ userEmail, onGoHome, onUnauthorized }: AdminPageProps) {
+  if (checkingSession) {
+    return (
+      <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-8">
+        <p role="status" className="text-sm text-muted-foreground">로그인 세션을 확인하고 있습니다.</p>
+      </main>
+    );
+  }
+
+  return userEmail ? <AdminContent key={userEmail} userEmail={userEmail} /> : <LoginForm />;
+}
+
+function AdminContent({ userEmail }: { userEmail: string }) {
+  const setSession = useSiteStore((state) => state.setSession);
   const [tab, setTab] = useState<AdminTab>("home");
   const [inquiries, setInquiries] = useState<Inquiry[] | null>(null);
   const [inquiryError, setInquiryError] = useState("");
@@ -40,7 +55,7 @@ export function AdminPage({ userEmail, onGoHome, onUnauthorized }: AdminPageProp
       .catch((error) => {
         if (!active) return;
         if (error instanceof ApiError && error.status === 401) {
-          onUnauthorized(error.message);
+          setSession(null, error.message);
           return;
         }
         setInquiryError(error instanceof Error ? error.message : "문의를 불러올 수 없습니다.");
@@ -48,7 +63,7 @@ export function AdminPage({ userEmail, onGoHome, onUnauthorized }: AdminPageProp
     return () => {
       active = false;
     };
-  }, [onUnauthorized]);
+  }, [setSession]);
 
   const currentTitle =
     NAV_ITEMS.find((item) => item.id === tab)?.label ?? "관리 홈";
@@ -83,8 +98,8 @@ export function AdminPage({ userEmail, onGoHome, onUnauthorized }: AdminPageProp
       <main className="flex flex-1 flex-col p-8 md:p-10">
         <header className="flex items-center justify-between gap-4">
           <h1 className="text-2xl font-bold tracking-tight">{currentTitle}</h1>
-          <Button variant="outline" type="button" onClick={onGoHome}>
-            메인으로
+          <Button asChild variant="outline">
+            <Link href="/">메인으로</Link>
           </Button>
         </header>
 

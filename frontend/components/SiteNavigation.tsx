@@ -1,56 +1,61 @@
-import { useLayoutEffect, useRef, useState } from "react";
-import type { MouseEvent } from "react";
-import { LayoutDashboard, LogIn, LogOut, Mail, Menu, Moon, Sun } from "lucide-react";
-import { DropdownMenu } from "radix-ui";
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { useRouter, useSelectedLayoutSegment } from "next/navigation";
+import { useLayoutEffect, useState, useSyncExternalStore } from "react";
+import { LayoutDashboard, LogIn, LogOut, Menu, Moon, Sun } from "lucide-react";
+import sinbisajuIcon from "../assets/sinbisaju.png";
 import titanicIcon from "../assets/titanic.png";
-import { ContactMailDialog } from "./ContactMailDialog";
+import { useSiteStore } from "./SiteProvider";
 import { SiteShortcuts } from "./SiteShortcuts";
 import { Button } from "./ui/button";
-
-export type SitePage = "main" | "login" | "admin" | "titanic";
-export const TITANIC_PATH = "/titanic.html";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "./ui/dropdown-menu";
 
 const THEME_STORAGE_KEY = "sinbi-theme";
 const MENU_ITEM_CLASS =
   "flex cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-sm outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50";
 
-type SiteNavigationProps = {
-  page: SitePage;
-  userEmail: string | null;
-  loggingOut: boolean;
-  onNavigate: (page: SitePage) => void;
-  onConversation: () => void;
-  onLogout: () => void;
-};
+function subscribeToTheme(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  return () => window.removeEventListener("storage", onChange);
+}
 
-export function SiteNavigation({
-  page, userEmail, loggingOut, onNavigate, onConversation, onLogout,
-}: SiteNavigationProps) {
-  const [mailOpen, setMailOpen] = useState(false);
-  const [isDark, setIsDark] = useState(() => {
-    try {
-      return window.localStorage.getItem(THEME_STORAGE_KEY) !== "light";
-    } catch {
-      return true;
-    }
-  });
-  const menuButton = useRef<HTMLButtonElement>(null);
-  const openMailAfterMenuClose = useRef(false);
+function readStoredDarkMode() {
+  try {
+    return window.localStorage.getItem(THEME_STORAGE_KEY) !== "light";
+  } catch {
+    return true;
+  }
+}
+
+export function SiteNavigation() {
+  const router = useRouter();
+  const segment = useSelectedLayoutSegment();
+  const userEmail = useSiteStore((state) => state.userEmail);
+  const loggingOut = useSiteStore((state) => state.loggingOut);
+  const logout = useSiteStore((state) => state.logout);
+  const storedDarkMode = useSyncExternalStore(subscribeToTheme, readStoredDarkMode, () => true);
+  const [selectedDarkMode, setSelectedDarkMode] = useState<boolean>();
+  const isDark = selectedDarkMode ?? storedDarkMode;
   const themeLabel = isDark ? "라이트 모드로 전환" : "다크 모드로 전환";
 
   useLayoutEffect(() => {
     document.documentElement.classList.toggle("dark", isDark);
+  }, [isDark]);
+
+  function toggleTheme() {
+    const nextIsDark = !isDark;
+    setSelectedDarkMode(nextIsDark);
     try {
-      window.localStorage.setItem(THEME_STORAGE_KEY, isDark ? "dark" : "light");
+      window.localStorage.setItem(THEME_STORAGE_KEY, nextIsDark ? "dark" : "light");
     } catch {
       // 저장할 수 없는 브라우저에서도 현재 테마는 적용합니다.
     }
-  }, [isDark]);
+  }
 
-  function followPageLink(event: MouseEvent<HTMLAnchorElement>, nextPage: SitePage) {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    onNavigate(nextPage);
+  async function handleLogout() {
+    if (await logout()) router.replace("/");
   }
 
   return (
@@ -61,95 +66,85 @@ export function SiteNavigation({
       >
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <div className="flex items-center gap-2.5">
-            <DropdownMenu.Root>
-              <DropdownMenu.Trigger asChild>
-                <Button ref={menuButton} type="button" variant="secondary" size="icon" className="rounded-full" aria-label="메인 메뉴">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" variant="secondary" size="icon" className="rounded-full" aria-label="메인 메뉴">
                   <Menu aria-hidden="true" />
                 </Button>
-              </DropdownMenu.Trigger>
-              <DropdownMenu.Portal>
-                <DropdownMenu.Content
-                  align="start"
-                  sideOffset={8}
-                  collisionPadding={12}
-                  className="z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] w-96 max-w-[calc(100vw-1.5rem)] overflow-y-auto overscroll-contain rounded-xl border bg-popover p-1.5 text-popover-foreground shadow-lg"
-                  onCloseAutoFocus={(event) => {
-                    if (!openMailAfterMenuClose.current) return;
-                    event.preventDefault();
-                    openMailAfterMenuClose.current = false;
-                    setMailOpen(true);
-                  }}
-                >
-                  {userEmail ? (
-                    <>
-                      <DropdownMenu.Label className="truncate px-2.5 py-2 text-xs text-muted-foreground">
-                        {userEmail}
-                      </DropdownMenu.Label>
-                      <DropdownMenu.Item className={MENU_ITEM_CLASS} onSelect={() => onNavigate("admin")}>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="start"
+                sideOffset={8}
+                collisionPadding={12}
+                className="z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] w-96 max-w-[calc(100vw-1.5rem)] overflow-y-auto overscroll-contain rounded-xl border bg-popover p-1.5 text-popover-foreground shadow-lg"
+              >
+                {userEmail ? (
+                  <>
+                    <DropdownMenuLabel className="truncate px-2.5 py-2 text-xs text-muted-foreground">
+                      {userEmail}
+                    </DropdownMenuLabel>
+                    <DropdownMenuItem asChild className={MENU_ITEM_CLASS}>
+                      <Link href="/admin">
                         <LayoutDashboard className="size-4 shrink-0" aria-hidden="true" />
                         관리실
-                      </DropdownMenu.Item>
-                      <DropdownMenu.Item className={MENU_ITEM_CLASS} onSelect={onLogout} disabled={loggingOut}>
-                        <LogOut className="size-4 shrink-0" aria-hidden="true" />
-                        로그아웃
-                      </DropdownMenu.Item>
-                    </>
-                  ) : (
-                    <DropdownMenu.Item className={MENU_ITEM_CLASS} onSelect={() => onNavigate("login")}>
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem className={MENU_ITEM_CLASS} onSelect={() => void handleLogout()} disabled={loggingOut}>
+                      <LogOut className="size-4 shrink-0" aria-hidden="true" />
+                      로그아웃
+                    </DropdownMenuItem>
+                  </>
+                ) : (
+                  <DropdownMenuItem asChild className={MENU_ITEM_CLASS}>
+                    <Link href="/login">
                       <LogIn className="size-4 shrink-0" aria-hidden="true" />
                       로그인
-                    </DropdownMenu.Item>
-                  )}
-                  <DropdownMenu.Item
-                    className={MENU_ITEM_CLASS}
-                    onSelect={() => { openMailAfterMenuClose.current = true; }}
-                  >
-                    <Mail className="size-4 shrink-0" aria-hidden="true" />
-                    메일
-                  </DropdownMenu.Item>
-                  <SiteShortcuts />
-                </DropdownMenu.Content>
-              </DropdownMenu.Portal>
-            </DropdownMenu.Root>
-            <a
+                    </Link>
+                  </DropdownMenuItem>
+                )}
+                <SiteShortcuts />
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <Link
               href="/"
               aria-label="Sinbi 홈"
-              aria-current={page === "main" ? "page" : undefined}
+              aria-current={segment === null ? "page" : undefined}
               className="rounded-sm text-2xl font-bold tracking-tight focus-visible:ring-2 focus-visible:ring-ring"
-              onClick={(event) => followPageLink(event, "main")}
             >
               Sinbi
-            </a>
+            </Link>
           </div>
           <Button asChild variant="outline">
-            <a
-              href={TITANIC_PATH}
-              aria-current={page === "titanic" ? "page" : undefined}
-              onClick={(event) => followPageLink(event, "titanic")}
-            >
-              <img src={titanicIcon} alt="" width={24} height={24} className="shrink-0 dark:invert" />
+            <Link href="/titanic" aria-current={segment === "titanic" ? "page" : undefined}>
+              <Image src={titanicIcon} alt="" width={24} height={24} className="shrink-0 dark:invert" />
               타이타닉
-            </a>
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/sinbisaju" aria-current={segment === "sinbisaju" ? "page" : undefined}>
+              <Image src={sinbisajuIcon} alt="" width={24} height={24} className="shrink-0" />
+              신비사주
+            </Link>
           </Button>
         </div>
 
         <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-3">
-          <Button variant="outline" type="button" onClick={onConversation}>
-            대화기록
+          <Button asChild variant="outline">
+            <Link href="/#conversation">대화기록</Link>
           </Button>
           {userEmail ? (
             <>
               <span className="hidden max-w-48 truncate text-sm text-muted-foreground sm:inline">{userEmail}</span>
-              <Button variant="outline" type="button" onClick={() => onNavigate("admin")}>
-                관리실
+              <Button asChild variant="outline">
+                <Link href="/admin" aria-current={segment === "admin" ? "page" : undefined}>관리실</Link>
               </Button>
-              <Button variant="outline" type="button" onClick={onLogout} disabled={loggingOut}>
+              <Button variant="outline" type="button" onClick={() => void handleLogout()} disabled={loggingOut}>
                 {loggingOut ? "로그아웃 중…" : "로그아웃"}
               </Button>
             </>
           ) : (
-            <Button variant="outline" type="button" onClick={() => onNavigate("login")}>
-              로그인
+            <Button asChild variant="outline">
+              <Link href="/login" aria-current={segment === "login" ? "page" : undefined}>로그인</Link>
             </Button>
           )}
         </div>
@@ -160,17 +155,11 @@ export function SiteNavigation({
           className="absolute top-5 right-6"
           aria-label={themeLabel}
           title={themeLabel}
-          onClick={() => setIsDark((current) => !current)}
+          onClick={toggleTheme}
         >
           {isDark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
         </Button>
       </nav>
-
-      <ContactMailDialog
-        open={mailOpen}
-        onOpenChange={setMailOpen}
-        onCloseFocus={() => menuButton.current?.focus()}
-      />
     </header>
   );
 }

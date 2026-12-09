@@ -1,5 +1,5 @@
+import Image from "next/image";
 import { ExternalLink } from "lucide-react";
-import { DropdownMenu } from "radix-ui";
 import awsIcon from "../assets/sites/aws.ico";
 import chatgptIcon from "../assets/sites/chatgpt.png";
 import claudeIcon from "../assets/sites/claude.svg";
@@ -15,9 +15,11 @@ import kubernetesIcon from "../assets/sites/kubernetes.svg";
 import langcookIcon from "../assets/sites/langcook.png";
 import naverStockIcon from "../assets/sites/naver-stock.svg";
 import neonIcon from "../assets/sites/neon.svg";
+import nextjsIcon from "../assets/sites/nextjs.svg";
 import ollamaIcon from "../assets/sites/ollama.svg";
 import supabaseIcon from "../assets/sites/supabase.svg";
 import vercelIcon from "../assets/sites/vercel.svg";
+import { DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel } from "./ui/dropdown-menu";
 
 const SITE_CATEGORIES = [
   {
@@ -43,6 +45,7 @@ const SITE_CATEGORIES = [
       { label: "Kubernetes", href: "https://kubernetes.io/", icon: kubernetesIcon },
       { label: "AWS", href: "https://aws.amazon.com/", icon: awsIcon },
       { label: "Supabase", href: "https://supabase.com/", icon: supabaseIcon },
+      { label: "Next.js", href: "https://nextjs.org/", icon: nextjsIcon },
     ],
   },
   {
@@ -62,13 +65,13 @@ const SITE_CATEGORIES = [
 
 export function SiteShortcuts() {
   return SITE_CATEGORIES.map(({ title, sites }) => (
-    <DropdownMenu.Group key={title} aria-label={title} className="mt-1 border-t pt-1">
-      <DropdownMenu.Label className="px-2.5 pt-1.5 pb-1 text-xs font-medium text-muted-foreground">
+    <DropdownMenuGroup key={title} aria-label={title} className="mt-1 border-t pt-1">
+      <DropdownMenuLabel className="px-2.5 pt-1.5 pb-1 text-xs font-medium text-muted-foreground">
         {title}
-      </DropdownMenu.Label>
+      </DropdownMenuLabel>
       <div className="grid grid-cols-2 gap-0.5">
         {sites.map(({ label, href, icon }) => (
-          <DropdownMenu.Item
+          <DropdownMenuItem
             key={label}
             asChild
             className="flex min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm leading-tight outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground"
@@ -76,16 +79,16 @@ export function SiteShortcuts() {
             <a href={href} target="_blank" rel="noopener noreferrer">
               <span className="grid size-6 shrink-0 place-items-center rounded-md bg-muted dark:bg-white">
                 {icon ? (
-                  <img src={icon} alt="" width={16} height={16} className="size-4 object-contain" />
+                  <Image src={icon} alt="" width={16} height={16} className="size-4 object-contain" />
                 ) : (
                   <ExternalLink aria-hidden="true" className="size-4 text-slate-700" />
                 )}
               </span>
               {label}
             </a>
-          </DropdownMenu.Item>
+          </DropdownMenuItem>
         ))}
       </div>
-    </DropdownMenu.Group>
+    </DropdownMenuGroup>
   ));
 }

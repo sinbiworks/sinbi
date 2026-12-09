@@ -1,14 +1,28 @@
-import { useState } from "react";
-import type { FormEvent } from "react";
-import { api } from "./api";
+"use client";
 
-export function LoginForm({ onLogin }: { onLogin: (email: string) => void }) {
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
+import { api } from "@/lib/api";
+import { useSiteStore } from "@/components/SiteProvider";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+
+export function LoginForm() {
+  const router = useRouter();
+  const userEmail = useSiteStore((state) => state.userEmail);
+  const checkingSession = useSiteStore((state) => state.checkingSession);
+  const setSession = useSiteStore((state) => state.setSession);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
 
+  useEffect(() => {
+    if (userEmail) router.replace("/admin");
+  }, [router, userEmail]);
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending) return;
+    if (pending || checkingSession || userEmail) return;
     const fields = new FormData(event.currentTarget);
     setError("");
     setPending(true);
@@ -20,7 +34,7 @@ export function LoginForm({ onLogin }: { onLogin: (email: string) => void }) {
       });
       const user = await api<{ email: string }>("/me");
       if (!user?.email) throw new Error("로그인 세션을 확인할 수 없습니다.");
-      onLogin(user.email);
+      setSession(user.email);
     } catch (error) {
       setError(error instanceof Error ? error.message : "로그인에 실패했습니다.");
     } finally {
@@ -34,15 +48,15 @@ export function LoginForm({ onLogin }: { onLogin: (email: string) => void }) {
         <h1>신비 로그인</h1>
         <p>등록된 이메일로 로그인하세요.</p>
         <label htmlFor="email">이메일</label>
-        <input id="email" name="email" type="email" autoComplete="username"
+        <Input id="email" name="email" type="email" autoComplete="username" className="h-9 px-3 text-sm dark:bg-transparent"
           placeholder="example@email.com" required />
         <label htmlFor="password">비밀번호</label>
-        <input id="password" name="password" type="password"
+        <Input id="password" name="password" type="password" className="h-9 px-3 text-sm dark:bg-transparent"
           autoComplete="current-password" required />
         {error && <p role="alert">{error}</p>}
-        <button type="submit" disabled={pending}>
+        <Button type="submit" size="lg" className="mt-2 px-4" disabled={checkingSession || pending || Boolean(userEmail)}>
           {pending ? "로그인 중…" : "로그인"}
-        </button>
+        </Button>
       </form>
     </main>
   );
