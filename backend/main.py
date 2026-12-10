@@ -22,7 +22,7 @@ if __name__ == "main":
 
 app = FastAPI()
 router = APIRouter()
-FRONTEND_ORIGINS = ["http://127.0.0.1:5173", "http://localhost:5173"]
+FRONTEND_ORIGINS = ["http://127.0.0.1:5173", "http://localhost:5173", "https://sinbiworks.com", "https://www.sinbiworks.com"]
 extra_origin = os.getenv("FRONTEND_ORIGIN")
 if extra_origin:
     FRONTEND_ORIGINS.append(extra_origin.rstrip("/"))
