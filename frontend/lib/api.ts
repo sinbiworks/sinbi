@@ -1,3 +1,6 @@
+import { isRecord, responseValidators } from "./api-contract";
+import type { ApiArgs, ApiPath, ApiResponses } from "./api-contract";
+
 const API_BASE = (process.env.NEXT_PUBLIC_API_BASE ?? "/api").replace(/\/$/, "");
 
 export class ApiError extends Error {
@@ -6,7 +9,7 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(path: string, body?: unknown): Promise<T> {
+export async function api<Path extends ApiPath>(path: Path, ...[body]: ApiArgs<Path>): Promise<ApiResponses[Path]> {
   let response: Response;
 
   try {
@@ -21,9 +24,9 @@ export async function api<T>(path: string, body?: unknown): Promise<T> {
   }
 
   if (!response.ok) {
-    const errorBody = await response.json().catch(() => null);
+    const errorBody: unknown = await response.json().catch(() => null);
     const detail =
-      typeof errorBody?.detail === "string"
+      isRecord(errorBody) && typeof errorBody.detail === "string"
         ? errorBody.detail
         : response.status >= 500
           ? "백엔드에 연결할 수 없습니다. 서버가 실행 중인지 확인하세요."
@@ -31,9 +34,14 @@ export async function api<T>(path: string, body?: unknown): Promise<T> {
     throw new ApiError(response.status, detail);
   }
 
+  let data: unknown;
   try {
-    return (await response.json()) as T;
+    data = await response.json();
   } catch {
     throw new Error("백엔드 응답을 읽을 수 없습니다. API 주소를 확인하세요.");
   }
+  if (!responseValidators[path](data)) {
+    throw new Error("백엔드 응답 형식이 올바르지 않습니다.");
+  }
+  return data;
 }

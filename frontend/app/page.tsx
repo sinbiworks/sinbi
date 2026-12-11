@@ -1,4 +1,7 @@
+import type { Metadata } from "next";
 import { Chat } from "./Chat";
+
+export const metadata: Metadata = { icons: { icon: "/logo/favicon.png" } };
 
 export default function HomePage() {
   return (
