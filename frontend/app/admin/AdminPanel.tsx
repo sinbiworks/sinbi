@@ -3,18 +3,12 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/api";
+import type { Inquiry, InquiryOverview } from "@/lib/api-contract";
 import { useSiteStore } from "@/components/SiteProvider";
 import { Button } from "@/components/ui/button";
 import { LoginForm } from "../login/LoginForm";
 
 type AdminTab = "home" | "members" | "inquiries";
-
-type Inquiry = {
-  id: number;
-  title: string;
-  date: string;
-  status: "답변 대기" | "답변 완료";
-};
 
 const NAV_ITEMS: { id: AdminTab; label: string }[] = [
   { id: "home", label: "관리 홈" },
@@ -40,17 +34,14 @@ export function AdminPanel() {
 function AdminContent({ userEmail }: { userEmail: string }) {
   const setSession = useSiteStore((state) => state.setSession);
   const [tab, setTab] = useState<AdminTab>("home");
-  const [inquiries, setInquiries] = useState<Inquiry[] | null>(null);
+  const [overview, setOverview] = useState<InquiryOverview | null>(null);
   const [inquiryError, setInquiryError] = useState("");
-  const waitingCount = inquiries?.filter(
-    (inquiry) => inquiry.status === "답변 대기"
-  ).length;
 
   useEffect(() => {
     let active = true;
-    api<Inquiry[]>("/admin/inquiries")
+    api("/admin/inquiries/overview")
       .then((data) => {
-        if (active) setInquiries(data);
+        if (active) setOverview(data);
       })
       .catch((error) => {
         if (!active) return;
@@ -103,16 +94,16 @@ function AdminContent({ userEmail }: { userEmail: string }) {
           </Button>
         </header>
 
-        {tab !== "members" && !inquiries && (
+        {tab !== "members" && !overview && (
           inquiryError
             ? <p role="alert" className="mt-4 text-sm text-destructive">{inquiryError}</p>
             : <p role="status" className="mt-4 text-sm">문의를 불러오는 중입니다.</p>
         )}
 
-        {tab === "home" && inquiries && (
+        {tab === "home" && overview && (
           <section className="mt-4 flex flex-col">
             <p className="text-sm text-foreground/80">
-              답변을 기다리는 문의가 {waitingCount}건 있어요.
+              답변을 기다리는 문의가 {overview.waiting_count}건 있어요.
             </p>
 
             <div className="mt-8 mb-3 flex items-center justify-between">
@@ -126,7 +117,7 @@ function AdminContent({ userEmail }: { userEmail: string }) {
               </button>
             </div>
 
-            <InquiryTable inquiries={inquiries} />
+            <InquiryTable inquiries={overview.inquiries} />
           </section>
         )}
 
@@ -138,12 +129,12 @@ function AdminContent({ userEmail }: { userEmail: string }) {
           </section>
         )}
 
-        {tab === "inquiries" && inquiries && (
+        {tab === "inquiries" && overview && (
           <section className="mt-6 flex flex-col gap-3">
             <p className="text-sm text-foreground/80">
-              전체 문의 {inquiries.length}건 (답변 대기 {waitingCount}건)
+              전체 문의 {overview.total_count}건 (답변 대기 {overview.waiting_count}건)
             </p>
-            <InquiryTable inquiries={inquiries} />
+            <InquiryTable inquiries={overview.inquiries} />
           </section>
         )}
       </main>

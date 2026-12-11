@@ -60,7 +60,7 @@ export function createSiteStore() {
 
       let reply: Message;
       try {
-        const { answer } = await api<{ answer: string }>("/chat", { question: text });
+        const { answer } = await api("/chat", { question });
         reply = { role: "신비", text: answer };
       } catch (error) {
         const detail = error instanceof Error ? error.message : "요청에 실패했습니다.";

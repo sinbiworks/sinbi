@@ -27,17 +27,19 @@ export function SiteProvider({ children }: { children: ReactNode }) {
     const enteringHome = window.location.pathname === "/" && !window.location.hash;
     let active = true;
 
-    api<{ email: string }>("/me")
+    api("/session")
       .then((user) => {
         if (!active) return;
-        const email = user?.email || null;
+        const email = user?.email ?? null;
         store.getState().setSession(email);
         if (email && enteringHome && window.location.pathname === "/" && !window.location.hash) {
           router.replace("/admin");
         }
       })
-      .catch(() => {
-        if (active) store.getState().setSession(null);
+      .catch((error: unknown) => {
+        if (active) {
+          store.getState().setSession(null, error instanceof Error ? error.message : "로그인 세션을 확인할 수 없습니다.");
+        }
       });
 
     return () => { active = false; };

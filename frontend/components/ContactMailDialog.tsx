@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import type { ChangeEvent, FormEvent, ReactNode } from "react";
 import { Clipboard, Mail, Paperclip, X } from "lucide-react";
 import { api } from "@/lib/api";
+import type { ContactAttachment } from "@/lib/api-contract";
 import { Button } from "./ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "./ui/dialog";
 import { Input } from "./ui/input";
@@ -20,7 +21,7 @@ const FIELD_CLASS =
   "h-auto rounded-md bg-background px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-ring dark:bg-background";
 
 function encodeAttachment(file: File) {
-  return new Promise<{ filename: string; content: string }>((resolve, reject) => {
+  return new Promise<ContactAttachment>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
       const content = typeof reader.result === "string" ? reader.result.split(",", 2)[1] : undefined;
@@ -81,8 +82,7 @@ export function ContactMailDialog({ children }: { children: ReactNode }) {
     event.preventDefault();
     if (sending) return;
     setSent(false);
-    const trimmedMessage = message.trim();
-    if (!trimmedMessage) {
+    if (!message.trim()) {
       setError("메일 내용을 입력해 주세요.");
       return;
     }
@@ -91,13 +91,12 @@ export function ContactMailDialog({ children }: { children: ReactNode }) {
     setSending(true);
     try {
       requestId.current ??= crypto.randomUUID();
-      const result = await api<{ ok: boolean }>("/contact-mail", {
-        reply_to: replyTo.trim(),
-        message: trimmedMessage,
+      await api("/contact-mail", {
+        reply_to: replyTo,
+        message,
         request_id: requestId.current,
         attachments: await Promise.all(attachments.map(encodeAttachment)),
       });
-      if (result?.ok !== true) throw new Error(SEND_ERROR);
       setReplyTo("");
       setMessage("");
       setAttachments([]);

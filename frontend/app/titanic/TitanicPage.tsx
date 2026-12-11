@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Ship } from "lucide-react";
@@ -8,21 +9,19 @@ import titanicHero from "@/assets/titanic-hero.jpg";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
+import type { TitanicPassenger, TitanicSummary } from "@/lib/api-contract";
 
-type TitanicSummary = {
-  steps: string[];
-  train_count: number;
-  test_count: number;
-  survivor_count: number;
-  survival_rate: number;
-};
-
-const MODEL_ACCURACIES = [
-  { name: "Logistic Regression", accuracy: 79 },
-  { name: "Decision Tree", accuracy: 77 },
-  { name: "Random Forest", accuracy: 82 },
-  { name: "KNN", accuracy: 75 },
-];
+const DATA_SUMMARY = [
+  { label: "학습 데이터", key: "train_count", unit: "명", href: "/titanic/training-data" },
+  { label: "테스트 데이터", key: "test_count", unit: "명", href: "/titanic/test-data" },
+  { label: "학습 데이터 생존자", key: "survivor_count", unit: "명", href: "/titanic/training-survivors" },
+  { label: "학습 데이터 생존율", key: "survival_rate", unit: "%", href: null },
+] as const satisfies readonly {
+  label: string;
+  key: Exclude<keyof TitanicSummary, "steps" | "model_accuracies">;
+  unit: string;
+  href: string | null;
+}[];
 
 const FIELD_CLASS =
   "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -36,7 +35,7 @@ export function TitanicPage() {
 
   useEffect(() => {
     let active = true;
-    api<TitanicSummary>("/titanic")
+    api("/titanic")
       .then((data) => {
         if (active) setSummary(data);
       })
@@ -50,26 +49,26 @@ export function TitanicPage() {
     };
   }, []);
 
-  const summaryCards = summary && [
-    { label: "학습 데이터", value: `${summary.train_count.toLocaleString("ko-KR")}명` },
-    { label: "테스트 데이터", value: `${summary.test_count.toLocaleString("ko-KR")}명` },
-    { label: "학습 데이터 생존자", value: `${summary.survivor_count.toLocaleString("ko-KR")}명` },
-    { label: "학습 데이터 생존율", value: `${summary.survival_rate.toLocaleString("ko-KR", { maximumFractionDigits: 1 })}%` },
-  ];
-
   async function predict(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (predicting) return;
     const fields = new FormData(event.currentTarget);
-    setPredicting(true);
+    const sex = fields.get("sex");
     setPredictionError("");
     setSurvives(null);
+    if (sex !== "female" && sex !== "male") {
+      setPredictionError("성별을 선택해 주세요.");
+      return;
+    }
+
+    const passenger: TitanicPassenger = {
+      sex,
+      age: Number(fields.get("age")),
+      passenger_class: Number(fields.get("passenger_class")),
+    };
+    setPredicting(true);
     try {
-      const prediction = await api<{ survives: boolean }>("/titanic/predict", {
-        sex: fields.get("sex"),
-        age: Number(fields.get("age")),
-        passenger_class: Number(fields.get("passengerClass")),
-      });
+      const prediction = await api("/titanic/predict", passenger);
       setSurvives(prediction.survives);
     } catch (error) {
       setPredictionError(error instanceof Error ? error.message : "예측 결과를 불러오지 못했습니다.");
@@ -117,14 +116,24 @@ export function TitanicPage() {
         />
       </section>
 
-      {summaryCards ? (
+      {summary ? (
         <dl aria-label="타이타닉 데이터 요약" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {summaryCards.map(({ label, value }) => (
-            <div key={label} className="rounded-xl border bg-card px-4 py-3 text-card-foreground">
-              <dt className="text-sm text-muted-foreground">{label}</dt>
-              <dd className="mt-1 text-2xl font-bold tracking-tight tabular-nums">{value}</dd>
-            </div>
-          ))}
+          {DATA_SUMMARY.map(({ label, key, unit, href }) => {
+            const value = summary[key].toLocaleString("ko-KR", { maximumFractionDigits: 1 }) + unit;
+
+            return (
+              <div key={key} className="rounded-xl border bg-card px-4 py-3 text-card-foreground">
+                <dt className="text-sm text-muted-foreground">{label}</dt>
+                <dd className="mt-1 text-2xl font-bold tracking-tight tabular-nums">
+                  {href ? (
+                    <Link href={href} className="rounded-sm hover:underline focus-visible:outline-2">
+                      {value}
+                    </Link>
+                  ) : value}
+                </dd>
+              </div>
+            );
+          })}
         </dl>
       ) : summaryError ? (
         <p role="alert" className="text-sm text-destructive">{summaryError}</p>
@@ -137,7 +146,7 @@ export function TitanicPage() {
           <h2 id="model-comparison" className="text-lg font-semibold">알고리즘 성능 비교</h2>
           <p className="mt-1 text-sm text-muted-foreground">정확도 · 예시 데이터</p>
           <ul className="mt-4 grid gap-3.5">
-            {MODEL_ACCURACIES.map(({ name, accuracy }) => (
+            {summary?.model_accuracies.map(({ name, accuracy }) => (
               <li key={name}>
                 <div className="mb-1.5 flex items-center justify-between gap-2 text-sm">
                   <span>{name}</span>
@@ -172,7 +181,7 @@ export function TitanicPage() {
               </label>
               <label className="grid min-w-0 gap-1.5 text-sm font-medium">
                 객실 등급
-                <select name="passengerClass" defaultValue="1" className={FIELD_CLASS}>
+                <select name="passenger_class" defaultValue="1" className={FIELD_CLASS}>
                   <option value="1">1등석</option>
                   <option value="2">2등석</option>
                   <option value="3">3등석</option>
