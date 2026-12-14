@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
 import type { TitanicPassenger, TitanicSummary } from "@/lib/api-contract";
+import { FeatureEngineering } from "./FeatureEngineering";
 
 const DATA_SUMMARY = [
   { label: "학습 데이터", key: "train_count", unit: "명", href: "/titanic/training-data" },
@@ -203,6 +204,8 @@ export function TitanicPage() {
           )}
         </section>
       </div>
+
+      <FeatureEngineering />
     </main>
   );
 }

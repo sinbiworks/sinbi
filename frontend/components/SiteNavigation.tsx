@@ -1,12 +1,10 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSelectedLayoutSegment } from "next/navigation";
 import { useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { LayoutDashboard, LogIn, LogOut, Menu, Moon, Sun } from "lucide-react";
-import sinbisajuIcon from "../assets/sinbisaju.png";
-import titanicIcon from "../assets/titanic.png";
+import { SiteLauncher } from "./SiteLauncher";
 import { useSiteStore } from "./SiteProvider";
 import { SiteShortcuts } from "./SiteShortcuts";
 import { Button } from "./ui/button";
@@ -114,25 +112,13 @@ export function SiteNavigation() {
               Sinbi
             </Link>
           </div>
-          <Button asChild variant="outline">
-            <Link href="/titanic" aria-current={segment === "titanic" ? "page" : undefined}>
-              <Image src={titanicIcon} alt="" width={24} height={24} className="shrink-0 dark:invert" />
-              타이타닉
-            </Link>
-          </Button>
-          <Button asChild variant="outline">
-            <Link href="/sinbisaju" aria-current={segment === "sinbisaju" ? "page" : undefined}>
-              <Image src={sinbisajuIcon} alt="" width={24} height={24} className="shrink-0" />
-              신비사주
-            </Link>
-          </Button>
         </div>
 
         <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-3">
           <Button asChild variant="outline">
             <Link href="/#conversation">대화기록</Link>
           </Button>
-          {userEmail ? (
+          {userEmail && (
             <>
               <span className="hidden max-w-48 truncate text-sm text-muted-foreground sm:inline">{userEmail}</span>
               <Button asChild variant="outline">
@@ -142,11 +128,8 @@ export function SiteNavigation() {
                 {loggingOut ? "로그아웃 중…" : "로그아웃"}
               </Button>
             </>
-          ) : (
-            <Button asChild variant="outline">
-              <Link href="/login" aria-current={segment === "login" ? "page" : undefined}>로그인</Link>
-            </Button>
           )}
+          <SiteLauncher />
         </div>
         <Button
           type="button"

@@ -7,11 +7,13 @@ from fastapi.middleware.cors import CORSMiddleware
 
 if __package__:
     from . import site_service
+    from .launcher.feature.controller.feature_controller import router as feature_router
     from .titanic.controller.titanic_controller import router as titanic_router
     from .titanic.model.titanic_model import TitanicPassenger, TitanicPrediction
     from .titanic.service.titanic_service import TitanicService
 else:
     import site_service
+    from launcher.feature.controller.feature_controller import router as feature_router
     from titanic.controller.titanic_controller import router as titanic_router
     from titanic.model.titanic_model import TitanicPassenger, TitanicPrediction
     from titanic.service.titanic_service import TitanicService
@@ -124,5 +126,6 @@ def predict_titanic(data: TitanicPassenger) -> dict[str, bool]:
 
 
 router.include_router(titanic_router)
+router.include_router(feature_router)
 app.include_router(router)
 app.include_router(router, prefix="/api")

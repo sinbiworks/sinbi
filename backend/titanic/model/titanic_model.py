@@ -21,6 +21,23 @@ class TitanicSummary(BaseModel):
     model_accuracies: list[TitanicModelAccuracy]
 
 
+class TitanicFeature(BaseModel):
+    name: str
+    label: str
+    data_type: Literal["integer", "float", "string"]
+    scale: Literal["nominal", "ordinal", "interval", "ratio"]
+    missing_count: int
+    outlier_count: int | None
+
+
+class TitanicDerivedFeature(BaseModel):
+    name: str
+    label: str
+    data_type: Literal["integer", "float", "string"]
+    scale: Literal["nominal", "ordinal", "interval", "ratio"]
+    method: str | None
+
+
 class TitanicPassenger(BaseModel):
     sex: Literal["female", "male"]
     age: float = Field(ge=0, le=120, strict=True)

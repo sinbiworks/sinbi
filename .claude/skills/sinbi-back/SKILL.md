@@ -12,7 +12,7 @@ disable-model-invocation: true
 cd "C:\Users\kgs39\Documents\U+ project\sinbi"
 python -m pip install -r backend/requirements.txt
 python -m uvicorn main:app --app-dir backend --host 127.0.0.1 --port 8080 --reload
-
+```
 8080에서 Sinbi 백엔드가 이미 실행 중이면 해당 서버를 사용합니다. Swagger는 http://127.0.0.1:8080/docs 에서 엽니다.
 
 ## 필수 규칙 (MUST)

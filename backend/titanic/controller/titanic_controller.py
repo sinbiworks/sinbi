@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from ..model.titanic_model import TitanicSummary
+from ..model.titanic_model import TitanicDerivedFeature, TitanicFeature, TitanicSummary
 from ..service.titanic_service import TitanicService
 
 router = APIRouter()
@@ -9,6 +9,14 @@ router = APIRouter()
 @router.get("/titanic")
 def get_titanic() -> TitanicSummary:
     return TitanicSummary(**TitanicService.summarize_data())
+
+@router.get("/titanic/features")
+def get_features() -> list[TitanicFeature]:
+    return [TitanicFeature(**feature) for feature in TitanicService.summarize_features()]
+
+@router.get("/titanic/derived-features")
+def get_derived_features() -> list[TitanicDerivedFeature]:
+    return [TitanicDerivedFeature(**feature) for feature in TitanicService.summarize_derived_features()]
 
 @router.get("/titanic/train")
 def get_train_passengers():

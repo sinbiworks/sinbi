@@ -33,6 +33,23 @@ export type TitanicSummary = {
   model_accuracies: { name: string; accuracy: number }[];
 };
 
+export type TitanicFeature = {
+  name: string;
+  label: string;
+  data_type: "integer" | "float" | "string";
+  scale: "nominal" | "ordinal" | "interval" | "ratio";
+  missing_count: number;
+  outlier_count: number | null;
+};
+
+export type TitanicDerivedFeature = Pick<TitanicFeature, "name" | "label" | "data_type" | "scale"> & {
+  method: string | null;
+};
+
+export type FeatureUploadFile = { filename: string; content: string };
+
+export type FeatureSavedFile = { filename: string; size: number };
+
 export type TitanicPassenger = {
   sex: "female" | "male";
   age: number;
@@ -45,6 +62,7 @@ type ApiRequests = {
   "/chat": { question: string };
   "/contact-mail": ContactMail;
   "/titanic/predict": TitanicPassenger;
+  "/feature/upload": { files: FeatureUploadFile[] };
 };
 
 export type ApiResponses = {
@@ -57,7 +75,10 @@ export type ApiResponses = {
   "/chat": { answer: string };
   "/contact-mail": SuccessResponse;
   "/titanic": TitanicSummary;
+  "/titanic/features": TitanicFeature[];
+  "/titanic/derived-features": TitanicDerivedFeature[];
   "/titanic/predict": { survives: boolean };
+  "/feature/upload": { saved_files: FeatureSavedFile[] };
 };
 
 export type ApiPath = keyof ApiResponses;
@@ -82,6 +103,25 @@ function isInquiryList(value: unknown): value is Inquiry[] {
   );
 }
 
+function isFeatureBase(feature: unknown): feature is Record<string, unknown> {
+  return isRecord(feature) && typeof feature.name === "string" && typeof feature.label === "string" &&
+    (feature.data_type === "integer" || feature.data_type === "float" || feature.data_type === "string") &&
+    (feature.scale === "nominal" || feature.scale === "ordinal" || feature.scale === "interval" || feature.scale === "ratio");
+}
+
+function isTitanicFeatureList(value: unknown): value is TitanicFeature[] {
+  return Array.isArray(value) && value.every((feature: unknown) =>
+    isFeatureBase(feature) && typeof feature.missing_count === "number" &&
+    (feature.outlier_count === null || typeof feature.outlier_count === "number"),
+  );
+}
+
+function isTitanicDerivedFeatureList(value: unknown): value is TitanicDerivedFeature[] {
+  return Array.isArray(value) && value.every((feature: unknown) =>
+    isFeatureBase(feature) && (feature.method === null || typeof feature.method === "string"),
+  );
+}
+
 export const responseValidators: { [Path in ApiPath]: (value: unknown) => value is ApiResponses[Path] } = {
   "/login": isSessionUser,
   "/logout": isSuccessResponse,
@@ -100,6 +140,12 @@ export const responseValidators: { [Path in ApiPath]: (value: unknown) => value 
     Array.isArray(value.model_accuracies) && value.model_accuracies.every((model: unknown) =>
       isRecord(model) && typeof model.name === "string" && typeof model.accuracy === "number",
     ),
+  "/titanic/features": isTitanicFeatureList,
+  "/titanic/derived-features": isTitanicDerivedFeatureList,
   "/titanic/predict": (value): value is ApiResponses["/titanic/predict"] =>
     isRecord(value) && typeof value.survives === "boolean",
+  "/feature/upload": (value): value is ApiResponses["/feature/upload"] =>
+    isRecord(value) && Array.isArray(value.saved_files) && value.saved_files.every((file: unknown) =>
+      isRecord(file) && typeof file.filename === "string" && typeof file.size === "number",
+    ),
 };
