@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { LayoutDashboard, LayoutGrid, LockKeyhole, SlidersHorizontal } from "lucide-react";
 import sinbisajuIcon from "../assets/sinbisaju.png";
+import titanicIcon from "../assets/titanic.png";
 import { useSiteStore } from "./SiteProvider";
 import { Button } from "./ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
@@ -60,6 +61,14 @@ export function SiteLauncher() {
               <SlidersHorizontal className="size-6" aria-hidden="true" />
             </span>
             피처작업
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild className={TILE_CLASS}>
+          <Link href="/titanic">
+            <span className={ICON_FRAME_CLASS}>
+              <Image src={titanicIcon} alt="" width={36} height={36} className="size-9 dark:invert" />
+            </span>
+            타이타닉
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild className={TILE_CLASS}>

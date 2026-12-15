@@ -9,14 +9,14 @@ if __package__:
     from . import site_service
     from .launcher.feature.controller.feature_controller import router as feature_router
     from .titanic.controller.titanic_controller import router as titanic_router
-    from .titanic.model.titanic_model import TitanicPassenger, TitanicPrediction
-    from .titanic.service.titanic_service import TitanicService
+    from .titanic.model.processing_model import TitanicPassenger, TitanicPrediction
+    from .titanic.service.extract_service import ExtractService
 else:
     import site_service
     from launcher.feature.controller.feature_controller import router as feature_router
     from titanic.controller.titanic_controller import router as titanic_router
-    from titanic.model.titanic_model import TitanicPassenger, TitanicPrediction
-    from titanic.service.titanic_service import TitanicService
+    from titanic.model.processing_model import TitanicPassenger, TitanicPrediction
+    from titanic.service.extract_service import ExtractService
 
 
 # 로컬 실행은 main:app, Vercel 진입점은 backend.main:app을 가져옵니다.
@@ -122,7 +122,7 @@ def chat(data: site_service.Question) -> site_service.ChatAnswer:
 
 @router.post("/titanic/predict", response_model=TitanicPrediction, dependencies=[Depends(require_frontend)])
 def predict_titanic(data: TitanicPassenger) -> dict[str, bool]:
-    return TitanicService.predict_survival(data.sex, data.age, data.passenger_class)
+    return ExtractService.predict_survival(data.sex, data.age, data.passenger_class)
 
 
 router.include_router(titanic_router)

@@ -6,3 +6,4 @@ email-validator
 scikit-learn
 pandas
 seaborn
+xgboost

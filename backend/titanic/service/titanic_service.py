@@ -1,118 +1,139 @@
-import csv
-import statistics
 from pathlib import Path
+import csv
+
+import pandas as pd
+
+from ..model.titanic_model import TitanicModel
+from .extract_service import TRAIN_COLUMNS, ExtractService
+
+from backend.titanic.strategy.learning_strategy import LearningStrategy
+from backend.titanic.strategy.decision_tree_strategy import DecisionTreeStrategy
+from backend.titanic.strategy.random_forest_strategy import RandomForestStrategy
+from backend.titanic.strategy.logistic_regression_strategy import LogisticRegressionStrategy
+from backend.titanic.strategy.naive_bayes_strategy import NaiveBayesStrategy
+from backend.titanic.strategy.svm_strategy import SVMStrategy
+from backend.titanic.strategy.xgboost_strategy import XGBoostStrategy
 
 
-# 학습 데이터의 피처별 한글 이름과 측정 척도 (타깃인 Survived는 제외)
-FEATURE_DEFINITIONS = [
-    ("PassengerId", "승객 번호", "nominal"),
-    ("Pclass", "객실 등급", "ordinal"),
-    ("Name", "이름", "nominal"),
-    ("Sex", "성별", "nominal"),
-    ("Age", "나이", "ratio"),
-    ("SibSp", "동승 형제자매·배우자 수", "ratio"),
-    ("Parch", "동승 부모·자녀 수", "ratio"),
-    ("Ticket", "승선권 번호", "nominal"),
-    ("Fare", "운임", "ratio"),
-    ("Cabin", "객실 번호", "nominal"),
-    ("Embarked", "승선 항구", "nominal"),
-]
+class TitanicService:
+    """Context: organizes the workflow and delegates algorithms to strategies."""
 
+    FEATURE_COLUMNS = [
+        "Pclass", "Gender", "Title", "AgeGroup", "FareBand", "Embarked",
+    ]
 
-class TitanicService():
     def __init__(self):
-        pass
+        self.train: pd.DataFrame | None = None
+        self.label: pd.Series | None = None
+        self.test: pd.DataFrame | None = None
+        self.test_ids: list[int] = []
+
+        self.strategy: LearningStrategy | None = None
+        self.estimator = None
+        self.predictions: list[int] | None = None
+
+        self.strategies = [
+            DecisionTreeStrategy(),
+            RandomForestStrategy(),
+            LogisticRegressionStrategy(),
+            NaiveBayesStrategy(),
+            SVMStrategy(),
+            XGBoostStrategy(),
+        ]
 
     @staticmethod
-    def extract_train_data() -> list[dict[str, str]]:
-        train_path = Path(__file__).resolve().parents[1] / "data" / "train.csv"
-        with train_path.open(encoding="utf-8-sig", newline="") as train_file:
-            train_data = list(csv.DictReader(train_file))
+    def encode_row(row: dict[str, str]) -> dict[str, int]:
+        return TitanicModel.from_row(row).to_features()
 
-        print(f"학습 데이터 {len(train_data)}행")
-        return train_data
+    def preprocess(self) -> None:
+        """Load CSV files and encode each passenger."""
+        train_rows = ExtractService.extract_train_data()
+        test_rows = ExtractService.read_csv("test.csv", TRAIN_COLUMNS[1:])
 
-    @staticmethod
-    def summarize_data() -> dict[str, list[str] | list[dict[str, str | int]] | int | float]:
-        train_data = TitanicService.extract_train_data()
-        test_path = Path(__file__).resolve().parents[1] / "data" / "test.csv"
-        with test_path.open(encoding="utf-8-sig", newline="") as test_file:
-            test_count = sum(1 for _ in csv.DictReader(test_file))
+        train = pd.DataFrame(
+            [self.encode_row(row) for row in train_rows],
+            columns=self.FEATURE_COLUMNS,
+        )
+        test = pd.DataFrame(
+            [self.encode_row(row) for row in test_rows],
+            columns=self.FEATURE_COLUMNS,
+        )
+        label = pd.Series(
+            [int(row["Survived"]) for row in train_rows],
+            name="Survived",
+        )
+        test_ids = [int(row["PassengerId"]) for row in test_rows]
 
-        train_count = len(train_data)
-        survivor_count = sum(row["Survived"] == "1" for row in train_data)
-        survival_rate = round(survivor_count / train_count * 100, 1) if train_count else 0.0
-        print(f"테스트 데이터 {test_count}행, 학습 데이터 생존자 {survivor_count}명, 생존율 {survival_rate}%")
+        self.train, self.test, self.label, self.test_ids = (
+            train, test, label, test_ids
+        )
+        self.estimator = None
+        self.predictions = None
+
+    def modeling(self, strategy: LearningStrategy) -> None:
+        """Select or replace the learning strategy."""
+        self.strategy = strategy
+        self.estimator = None
+        self.predictions = None
+
+    def learning(
+        self, strategy: LearningStrategy | None = None
+    ) -> dict[str, float]:
+        """Evaluate one strategy, or all six if none has been selected."""
+        self._require_preprocessed()
+
+        selected = strategy if strategy is not None else self.strategy
+        strategies = [selected] if selected is not None else self.strategies
+
         return {
-            "steps": ["데이터 탐색", "전처리", "모델 학습", "생존 예측"],
-            "train_count": train_count,
-            "test_count": test_count,
-            "survivor_count": survivor_count,
-            "survival_rate": survival_rate,
-            "model_accuracies": [
-                {"name": "Logistic Regression", "accuracy": 79},
-                {"name": "Decision Tree", "accuracy": 77},
-                {"name": "Random Forest", "accuracy": 82},
-                {"name": "KNN", "accuracy": 75},
-            ],
+            strategy.name: float(strategy.execute(self.train, self.label))
+            for strategy in strategies
         }
 
-    @staticmethod
-    def summarize_features() -> list[dict[str, str | int | None]]:
-        train_data = TitanicService.extract_train_data()
-        features = []
-        for name, label, scale in FEATURE_DEFINITIONS:
-            values = [row[name].strip() for row in train_data if row[name].strip()]
-            data_type = TitanicService.infer_data_type(values)
-            outlier_count = None
-            if scale in ("interval", "ratio") and data_type != "string" and len(values) >= 2:
-                # IQR 규칙: Q1 - 1.5×IQR 미만 또는 Q3 + 1.5×IQR 초과를 이상치로 본다.
-                numbers = [float(value) for value in values]
-                q1, _, q3 = statistics.quantiles(numbers, n=4, method="inclusive")
-                fence = (q3 - q1) * 1.5
-                outlier_count = sum(number < q1 - fence or number > q3 + fence for number in numbers)
-            features.append({
-                "name": name,
-                "label": label,
-                "data_type": data_type,
-                "scale": scale,
-                "missing_count": len(train_data) - len(values),
-                "outlier_count": outlier_count,
-            })
-        return features
+    def postprocessing(
+        self, strategy: LearningStrategy | None = None
+    ) -> list[int]:
+        """Fit the selected strategy on the full train set and predict."""
+        self._require_preprocessed()
 
-    @staticmethod
-    def summarize_derived_features() -> list[dict[str, str | None]]:
-        # method가 None인 피처는 사람이 처리 방법을 고른다.
-        # Title·AgeBand·FareBand는 Passenger.encode_title·encode_age·encode_fare 기준으로 나눈다.
-        derived_definitions = [
-            ("Title", "호칭", "string", "nominal", None),
-            ("AgeBand", "나이대", "string", "ordinal", None),
-            ("FareBand", "운임 밴드", "string", "ordinal", None),
-            ("FamilySize", "가족 수", "integer", "ratio", "가족 수 합산"),
-            ("IsAlone", "단독 탑승 여부", "integer", "nominal", "단독 탑승 구분"),
-            ("Deck", "갑판", "string", "nominal", "객실 첫 문자 추출"),
-            ("TicketGroupSize", "동일 승차권 인원수", "integer", "ratio", "승차권별 집계"),
-            ("FarePerPerson", "1인당 추정 운임", "float", "ratio", "인원별 운임 배분"),
-        ]
-        return [
-            {"name": name, "label": label, "data_type": data_type, "scale": scale, "method": method}
-            for name, label, data_type, scale, method in derived_definitions
+        selected = strategy if strategy is not None else self.strategy
+        if selected is None:
+            raise RuntimeError("modeling()으로 학습 전략을 먼저 선택하세요.")
+
+        estimator = selected.create_pipeline()
+        estimator.fit(self.train, self.label)
+        predictions = [int(value) for value in estimator.predict(self.test)]
+
+        self.strategy = selected
+        self.estimator = estimator
+        self.predictions = predictions
+
+        return predictions
+
+    def submit(
+        self, output_path: str | Path | None = None
+    ) -> list[dict[str, int]]:
+        """Return Kaggle submission data; optionally save it to a local CSV."""
+        if self.predictions is None:
+            raise RuntimeError("postprocessing()을 먼저 실행하세요.")
+
+        rows = [
+            {"PassengerId": passenger_id, "Survived": survived}
+            for passenger_id, survived in zip(self.test_ids, self.predictions)
         ]
 
-    @staticmethod
-    def infer_data_type(values: list[str]) -> str:
-        try:
-            numbers = [float(value) for value in values]
-        except ValueError:
-            return "string"
-        return "integer" if all(number.is_integer() for number in numbers) else "float"
+        if output_path is not None:
+            with Path(output_path).open(
+                "w", encoding="utf-8", newline=""
+            ) as file:
+                writer = csv.DictWriter(
+                    file, fieldnames=["PassengerId", "Survived"]
+                )
+                writer.writeheader()
+                writer.writerows(rows)
 
-    @staticmethod
-    def predict_survival(sex: str, age: float, passenger_class: int) -> dict[str, bool]:
-        factors = (sex == "female", age < 18, passenger_class == 1)
-        return {"survives": sum(factors) >= 2}
+        return rows
 
-
-if __name__ == "__main__":
-    TitanicService.summarize_data()
+    def _require_preprocessed(self) -> None:
+        if self.train is None or self.test is None or self.label is None:
+            raise RuntimeError("preprocess()를 먼저 실행하세요.")
