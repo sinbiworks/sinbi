@@ -1,6 +1,6 @@
 from xgboost import XGBClassifier
 
-from backend.titanic.strategy.learning_strategy import LearningStrategy
+from .learning_strategy import LearningStrategy
 
 
 class XGBoostStrategy(LearningStrategy):

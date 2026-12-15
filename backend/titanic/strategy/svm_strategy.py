@@ -1,6 +1,6 @@
 from sklearn.svm import SVC
 
-from backend.titanic.strategy.learning_strategy import LearningStrategy
+from .learning_strategy import LearningStrategy
 
 
 class SVMStrategy(LearningStrategy):

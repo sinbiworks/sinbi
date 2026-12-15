@@ -1,6 +1,6 @@
 from sklearn.ensemble import RandomForestClassifier
 
-from backend.titanic.strategy.learning_strategy import LearningStrategy
+from .learning_strategy import LearningStrategy
 
 
 class RandomForestStrategy(LearningStrategy):

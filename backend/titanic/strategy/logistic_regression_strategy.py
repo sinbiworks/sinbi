@@ -1,6 +1,6 @@
 from sklearn.linear_model import LogisticRegression
 
-from backend.titanic.strategy.learning_strategy import LearningStrategy
+from .learning_strategy import LearningStrategy
 
 
 class LogisticRegressionStrategy(LearningStrategy):

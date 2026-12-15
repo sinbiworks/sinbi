@@ -1,6 +1,6 @@
 from sklearn.tree import DecisionTreeClassifier
 
-from backend.titanic.strategy.learning_strategy import LearningStrategy
+from .learning_strategy import LearningStrategy
 
 
 class DecisionTreeStrategy(LearningStrategy):

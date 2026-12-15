@@ -1,6 +1,6 @@
 from sklearn.naive_bayes import GaussianNB
 
-from backend.titanic.strategy.learning_strategy import LearningStrategy
+from .learning_strategy import LearningStrategy
 
 
 class NaiveBayesStrategy(LearningStrategy):
