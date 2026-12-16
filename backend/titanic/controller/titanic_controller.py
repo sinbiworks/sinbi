@@ -1,7 +1,16 @@
 from fastapi import APIRouter
 
-from ..model.processing_model import TitanicDerivedFeature, TitanicFeature, TitanicSummary
+from ..model.processing_model import (
+    TitanicDerivedFeature,
+    TitanicFeature,
+    TitanicModelScores,
+    TitanicPassenger,
+    TitanicPrediction,
+    TitanicSummary,
+)
 from ..service.extract_service import ExtractService
+from ..service.predict_service import PredictService
+from ..service.titanic_service import TitanicService
 
 router = APIRouter()
 
@@ -9,6 +18,10 @@ router = APIRouter()
 @router.get("/titanic")
 def get_titanic() -> TitanicSummary:
     return TitanicSummary(**ExtractService.summarize_data())
+
+@router.get("/titanic/model-scores")
+def get_model_scores() -> TitanicModelScores:
+    return TitanicModelScores(**TitanicService.model_scores())
 
 @router.get("/titanic/features")
 def get_features() -> list[TitanicFeature]:
@@ -29,3 +42,7 @@ def get_test_passengers():
 @router.get("/titanic/survivors")
 def get_survivors():
     return None
+
+@router.post("/titanic/predict")
+def predict(data: TitanicPassenger) -> TitanicPrediction:
+    return TitanicPrediction(**PredictService.predict_survival(data))

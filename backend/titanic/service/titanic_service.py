@@ -1,3 +1,4 @@
+from functools import cache
 from pathlib import Path
 import csv
 
@@ -133,6 +134,27 @@ class TitanicService:
                 writer.writerows(rows)
 
         return rows
+
+    @classmethod
+    @cache
+    def model_scores(cls) -> dict:
+        """Cross-validated accuracy (%) per strategy, ranked, with the majority-class baseline.
+
+        The data and seeds are fixed, so the result is computed once per process.
+        """
+        service = cls()
+        service.preprocess()
+        scores = service.learning()
+        ranked = sorted(scores.items(), key=lambda item: item[1], reverse=True)
+        baseline = float(service.label.value_counts(normalize=True).max())
+
+        return {
+            "model_scores": [
+                {"rank": rank, "name": name, "accuracy": round(score * 100, 2)}
+                for rank, (name, score) in enumerate(ranked, start=1)
+            ],
+            "baseline_accuracy": round(baseline * 100, 2),
+        }
 
     def _require_preprocessed(self) -> None:
         if self.train is None or self.test is None or self.label is None:

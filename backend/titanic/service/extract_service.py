@@ -135,11 +135,6 @@ class ExtractService():
             return "string"
         return "integer" if all(number.is_integer() for number in numbers) else "float"
 
-    @staticmethod
-    def predict_survival(sex: str, age: float, passenger_class: int) -> dict[str, bool]:
-        factors = (sex == "female", age < 18, passenger_class == 1)
-        return {"survives": sum(factors) >= 2}
-
 
 if __name__ == "__main__":
     ExtractService.summarize_data()

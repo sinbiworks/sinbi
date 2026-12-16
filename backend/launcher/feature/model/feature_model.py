@@ -16,9 +16,18 @@ class FeatureUploadRequest(BaseModel):
     files: list[FeatureUploadFile] = Field(min_length=1, max_length=10)
 
 
+class FeaturePreview(BaseModel):
+    row_count: int
+    column_count: int
+    columns: list[str]
+    rows: list[list[str]]
+
+
 class FeatureSavedFile(BaseModel):
     filename: str
     size: int
+    preview: FeaturePreview | None
+    preview_error: str | None
 
 
 class FeatureUploadResponse(BaseModel):

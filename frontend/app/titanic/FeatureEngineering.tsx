@@ -86,10 +86,10 @@ export function FeatureEngineering() {
   const totalCount = lists ? lists.features.length : 0;
 
   return (
-    <section aria-labelledby="feature-engineering" className="min-w-0 rounded-xl border bg-card p-4 text-card-foreground sm:p-5">
+    <section aria-labelledby="feature-engineering" className="min-w-0">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h2 id="feature-engineering" className="text-lg font-semibold">피처 엔지니어링</h2>
+          <h3 id="feature-engineering" className="text-lg font-semibold">피처 엔지니어링</h3>
           <p className="mt-1 text-sm text-muted-foreground">학습 데이터 기준 · 아웃라이어는 IQR 1.5배 기준</p>
         </div>
         {lists && (
@@ -264,7 +264,7 @@ function DerivedFeatureTable({ features }: { features: TitanicDerivedFeature[] }
     <div className="mt-8">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h3 id="derived-features" className="text-lg font-semibold">파생 피처</h3>
+          <h4 id="derived-features" className="text-lg font-semibold">파생 피처</h4>
           <p className="mt-1 text-sm text-muted-foreground">연습용 선택입니다. 전처리 결과에는 반영되지 않습니다.</p>
         </div>
         <p className="text-sm text-muted-foreground tabular-nums">

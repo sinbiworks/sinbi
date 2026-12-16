@@ -21,6 +21,17 @@ class TitanicSummary(BaseModel):
     model_accuracies: list[TitanicModelAccuracy]
 
 
+class TitanicModelScore(BaseModel):
+    rank: int
+    name: str
+    accuracy: float
+
+
+class TitanicModelScores(BaseModel):
+    model_scores: list[TitanicModelScore]
+    baseline_accuracy: float
+
+
 class TitanicFeature(BaseModel):
     name: str
     label: str

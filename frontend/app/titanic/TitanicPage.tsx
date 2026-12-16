@@ -3,14 +3,15 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import type { FormEvent } from "react";
-import { Ship } from "lucide-react";
+import type { FormEvent, ReactNode } from "react";
+import { Menu, Ship, X } from "lucide-react";
 import titanicHero from "@/assets/titanic-hero.jpg";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
 import type { TitanicPassenger, TitanicSummary } from "@/lib/api-contract";
 import { FeatureEngineering } from "./FeatureEngineering";
+import { ModelScoreChart } from "./ModelScoreChart";
 
 const DATA_SUMMARY = [
   { label: "학습 데이터", key: "train_count", unit: "명", href: "/titanic/training-data" },
@@ -24,10 +25,41 @@ const DATA_SUMMARY = [
   href: string | null;
 }[];
 
+type StepId = "exploration" | "diagnosis" | "model" | "prediction";
+
+type TocStep = { number: string; label: string } & ({ id: StepId; disabled?: false } | { id: null; disabled: true });
+
+const TOC_GROUPS: { title: string; steps: TocStep[] }[] = [
+  {
+    title: "데이터 준비",
+    steps: [
+      { id: "exploration", number: "01", label: "데이터 탐색" },
+      { id: "diagnosis", number: "02", label: "데이터 진단 및 전처리" },
+      { id: null, number: "03", label: "전처리 결과 (적용 후)", disabled: true },
+    ],
+  },
+  {
+    title: "모델 학습과 예측",
+    steps: [
+      { id: "model", number: "04", label: "모델 학습" },
+      { id: "prediction", number: "05", label: "생존 예측" },
+    ],
+  },
+];
+
+const STEP_TITLES: Record<StepId, string> = {
+  exploration: "01 데이터 탐색",
+  diagnosis: "02 데이터 진단 및 전처리",
+  model: "04 모델 학습",
+  prediction: "05 생존 예측",
+};
+
 const FIELD_CLASS =
   "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 export function TitanicPage() {
+  const [tocOpen, setTocOpen] = useState(true);
+  const [activeStep, setActiveStep] = useState<StepId>("exploration");
   const [survives, setSurvives] = useState<boolean | null>(null);
   const [predicting, setPredicting] = useState(false);
   const [predictionError, setPredictionError] = useState("");
@@ -78,134 +110,174 @@ export function TitanicPage() {
     }
   }
 
+  const summaryStatus = summaryError ? (
+    <p role="alert" className="text-sm text-destructive">{summaryError}</p>
+  ) : (
+    <p role="status" className="text-sm text-muted-foreground">타이타닉 데이터 요약을 불러오는 중입니다.</p>
+  );
+
   return (
-    <main aria-labelledby="titanic-title" className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-4 px-6 pt-3 pb-8">
-      <section className="grid items-center gap-5 rounded-2xl border bg-card p-4 text-card-foreground sm:p-5 md:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
-        <div>
-          <div className="flex items-center gap-3">
-            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-muted text-foreground">
-              <Ship className="size-5" aria-hidden="true" />
-            </span>
-            <div>
-              <h1 id="titanic-title" className="text-2xl font-bold tracking-tight sm:text-3xl">
-                타이타닉 생존자 예측
-              </h1>
-              <p className="mt-1 text-sm text-muted-foreground">Titanic · Machine Learning Project</p>
-            </div>
-          </div>
-          {summary && (
-            <ol aria-label="실습 단계" className="mt-5 grid grid-cols-2 gap-2.5 border-t pt-4 sm:grid-cols-4 md:grid-cols-2 lg:grid-cols-4">
-              {summary.steps.map((step, index) => (
-                <li key={step} className="flex items-center gap-2 text-sm">
-                  <span className="grid size-6 shrink-0 place-items-center rounded-full bg-muted text-xs font-semibold tabular-nums">
-                    {index + 1}
-                  </span>
-                  {step}
-                </li>
-              ))}
-            </ol>
-          )}
-        </div>
-        <Image
-          src={titanicHero}
-          alt="밤바다에서 기울어진 타이타닉호와 주변 구명정을 그린 그림"
-          width={590}
-          height={382}
-          fetchPriority="high"
-          loading="eager"
-          className="mx-auto h-auto w-full max-w-sm rounded-xl md:mr-0"
-        />
-      </section>
+    <main aria-labelledby="titanic-title" className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-6 pt-3 pb-8">
+      <Image
+        src={titanicHero}
+        alt="밤바다에서 기울어진 타이타닉호와 주변 구명정을 그린 그림"
+        width={590}
+        height={382}
+        fetchPriority="high"
+        loading="eager"
+        className="block h-48 w-full rounded-2xl object-cover sm:h-64"
+      />
 
-      {summary ? (
-        <dl aria-label="타이타닉 데이터 요약" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {DATA_SUMMARY.map(({ label, key, unit, href }) => {
-            const value = summary[key].toLocaleString("ko-KR", { maximumFractionDigits: 1 }) + unit;
-
-            return (
-              <div key={key} className="rounded-xl border bg-card px-4 py-3 text-card-foreground">
-                <dt className="text-sm text-muted-foreground">{label}</dt>
-                <dd className="mt-1 text-2xl font-bold tracking-tight tabular-nums">
-                  {href ? (
-                    <Link href={href} className="rounded-sm hover:underline focus-visible:outline-2">
-                      {value}
-                    </Link>
-                  ) : value}
-                </dd>
-              </div>
-            );
-          })}
-        </dl>
-      ) : summaryError ? (
-        <p role="alert" className="text-sm text-destructive">{summaryError}</p>
-      ) : (
-        <p role="status" className="text-sm text-muted-foreground">타이타닉 데이터 요약을 불러오는 중입니다.</p>
-      )}
-
-      <div className="grid gap-4 md:grid-cols-2">
-        <section aria-labelledby="model-comparison" className="min-w-0 rounded-xl border bg-card p-4 text-card-foreground sm:p-5">
-          <h2 id="model-comparison" className="text-lg font-semibold">알고리즘 성능 비교</h2>
-          <p className="mt-1 text-sm text-muted-foreground">정확도 · 예시 데이터</p>
-          <ul className="mt-4 grid gap-3.5">
-            {summary?.model_accuracies.map(({ name, accuracy }) => (
-              <li key={name}>
-                <div className="mb-1.5 flex items-center justify-between gap-2 text-sm">
-                  <span>{name}</span>
-                  <span className="font-medium tabular-nums">{accuracy}%</span>
-                </div>
-                <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-muted">
-                  <div
-                    className="h-full rounded-full bg-sky-700 dark:bg-sky-400"
-                    style={{ width: `${accuracy}%` }}
-                  />
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section aria-labelledby="survival-prediction" className="min-w-0 rounded-xl border bg-card p-4 text-card-foreground sm:p-5">
-          <h2 id="survival-prediction" className="text-lg font-semibold">나의 생존 가능성 예측</h2>
-          <p className="mt-1 text-sm text-muted-foreground">내가 타이타닉에 탑승했다면?</p>
-          <form onSubmit={predict} className="mt-4 grid gap-3">
-            <div className="grid gap-3 sm:grid-cols-3">
-              <label className="grid min-w-0 gap-1.5 text-sm font-medium">
-                성별
-                <select name="sex" defaultValue="female" className={FIELD_CLASS}>
-                  <option value="female">여성</option>
-                  <option value="male">남성</option>
-                </select>
-              </label>
-              <label className="grid min-w-0 gap-1.5 text-sm font-medium">
-                나이
-                <Input name="age" type="number" min={0} max={120} step="any" defaultValue={25} required className={FIELD_CLASS} />
-              </label>
-              <label className="grid min-w-0 gap-1.5 text-sm font-medium">
-                객실 등급
-                <select name="passenger_class" defaultValue="1" className={FIELD_CLASS}>
-                  <option value="1">1등석</option>
-                  <option value="2">2등석</option>
-                  <option value="3">3등석</option>
-                </select>
-              </label>
-            </div>
-            <Button type="submit" size="lg" className="w-full" disabled={predicting}>
-              {predicting ? "예측 중…" : "생존 예측하기"}
-            </Button>
-          </form>
-          {predictionError && <p role="alert" className="mt-3 text-sm text-destructive">{predictionError}</p>}
-          {survives !== null && (
-            <div role="status" className="mt-3 rounded-lg border bg-muted/50 px-3 py-2.5 text-center">
-              <p className="text-sm text-muted-foreground">예측 결과 예시</p>
-              <p className={`mt-1 text-xl font-bold ${survives ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"}`}>
-                {survives ? "생존" : "미생존"}
-              </p>
-            </div>
-          )}
-        </section>
+      <div className="mt-3 flex justify-end">
+        <Button
+          type="button"
+          aria-expanded={tocOpen}
+          aria-controls="titanic-contents"
+          onClick={() => setTocOpen((open) => !open)}
+          className="h-[42px] rounded-2xl bg-foreground px-4 text-[13px] font-semibold text-background hover:bg-foreground/85"
+        >
+          {tocOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
+          {tocOpen ? "목차 닫기" : "목차 보기"}
+        </Button>
       </div>
 
-      <FeatureEngineering />
+      <nav
+        id="titanic-contents"
+        aria-label="타이타닉 목차"
+        hidden={!tocOpen}
+        className="mt-3 rounded-2xl border bg-card p-4"
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          {TOC_GROUPS.map((group) => (
+            <div key={group.title}>
+              <p className="mb-2 px-2 text-sm font-semibold">{group.title}</p>
+              <ol>
+                {group.steps.map((step) => (
+                  <li key={step.number}>
+                    <button
+                      type="button"
+                      disabled={step.disabled}
+                      aria-current={step.id === activeStep ? "step" : undefined}
+                      aria-controls={step.id ? `titanic-step-${step.id}` : undefined}
+                      onClick={() => {
+                        if (step.id) setActiveStep(step.id);
+                      }}
+                      className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-2xl px-2 text-sm text-muted-foreground hover:bg-neutral-100 hover:text-foreground focus-visible:outline-2 focus-visible:outline-foreground disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent disabled:hover:text-muted-foreground aria-[current=step]:bg-neutral-200 aria-[current=step]:font-semibold aria-[current=step]:text-foreground sm:min-h-10 dark:hover:bg-neutral-700 dark:aria-[current=step]:bg-neutral-600"
+                    >
+                      <span className="tabular-nums">{step.number}</span>
+                      {step.label}
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          ))}
+        </div>
+      </nav>
+
+      <section className="mt-6 rounded-2xl border bg-card p-4 text-card-foreground sm:p-5">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
+          <div className="flex items-center gap-3">
+            <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-muted text-foreground">
+              <Ship className="size-6" aria-hidden="true" />
+            </span>
+            <div>
+              <h1 id="titanic-title" className="text-xl font-bold sm:text-2xl">타이타닉 생존자 예측</h1>
+              <p className="text-sm text-muted-foreground">Titanic · Machine Learning Project</p>
+            </div>
+          </div>
+          <span className="rounded-full bg-secondary px-3 py-1 text-xs text-secondary-foreground">실습 프로젝트 01</span>
+        </header>
+
+        <div className="mt-5">
+          <StepPanel id="exploration" activeStep={activeStep}>
+            {summary ? (
+              <dl aria-label="타이타닉 데이터 요약" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                {DATA_SUMMARY.map(({ label, key, unit, href }) => {
+                  const value = summary[key].toLocaleString("ko-KR", { maximumFractionDigits: 1 }) + unit;
+
+                  return (
+                    <div key={key} className="rounded-2xl border bg-muted p-3">
+                      <dt className="text-sm text-muted-foreground">{label}</dt>
+                      <dd className="mt-1 text-xl font-bold tabular-nums sm:text-2xl">
+                        {href ? (
+                          <Link href={href} className="rounded-sm hover:underline focus-visible:outline-2">
+                            {value}
+                          </Link>
+                        ) : value}
+                      </dd>
+                    </div>
+                  );
+                })}
+              </dl>
+            ) : summaryStatus}
+          </StepPanel>
+
+          <StepPanel id="diagnosis" activeStep={activeStep}>
+            <FeatureEngineering />
+          </StepPanel>
+
+          <StepPanel id="model" activeStep={activeStep}>
+            <ModelScoreChart />
+          </StepPanel>
+
+          <StepPanel id="prediction" activeStep={activeStep}>
+            <h3 className="text-lg font-semibold">나의 생존 가능성 예측</h3>
+            <p className="mt-1 text-sm text-muted-foreground">내가 타이타닉에 탑승했다면?</p>
+            <form onSubmit={predict} className="mt-4 grid gap-3">
+              <div className="grid gap-3 sm:grid-cols-3">
+                <label className="grid min-w-0 gap-1.5 text-sm font-medium">
+                  성별
+                  <select name="sex" defaultValue="female" className={FIELD_CLASS}>
+                    <option value="female">여성</option>
+                    <option value="male">남성</option>
+                  </select>
+                </label>
+                <label className="grid min-w-0 gap-1.5 text-sm font-medium">
+                  나이
+                  <Input name="age" type="number" min={0} max={120} step="any" defaultValue={25} required className={FIELD_CLASS} />
+                </label>
+                <label className="grid min-w-0 gap-1.5 text-sm font-medium">
+                  객실 등급
+                  <select name="passenger_class" defaultValue="1" className={FIELD_CLASS}>
+                    <option value="1">1등석</option>
+                    <option value="2">2등석</option>
+                    <option value="3">3등석</option>
+                  </select>
+                </label>
+              </div>
+              <Button type="submit" size="lg" className="w-full" disabled={predicting}>
+                {predicting ? "예측 중…" : "생존 예측하기"}
+              </Button>
+            </form>
+            {predictionError && <p role="alert" className="mt-3 text-sm text-destructive">{predictionError}</p>}
+            {survives !== null && (
+              <div role="status" className="mt-3 rounded-lg border bg-muted/50 px-3 py-2.5 text-center">
+                <p className="text-sm text-muted-foreground">예측 결과 예시</p>
+                <p className={`mt-1 text-xl font-bold ${survives ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"}`}>
+                  {survives ? "생존" : "미생존"}
+                </p>
+              </div>
+            )}
+          </StepPanel>
+        </div>
+      </section>
     </main>
+  );
+}
+
+// 선택한 단계만 보이고, 나머지 단계는 숨긴 채 입력 상태를 유지한다.
+function StepPanel({ id, activeStep, children }: { id: StepId; activeStep: StepId; children: ReactNode }) {
+  const headingId = `titanic-step-${id}-title`;
+  return (
+    <section
+      id={`titanic-step-${id}`}
+      aria-labelledby={headingId}
+      hidden={id !== activeStep}
+      className="min-w-0 rounded-2xl border p-4"
+    >
+      <h2 id={headingId} className="mb-4 text-xl font-bold">{STEP_TITLES[id]}</h2>
+      {children}
+    </section>
   );
 }

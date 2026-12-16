@@ -1,0 +1,16 @@
+from fastapi import APIRouter
+
+from ..model.{{snake_name}}_model import {{PascalName}}CreateRequest, {{PascalName}}CreateResponse, {{PascalName}}Summary
+from ..service.{{snake_name}}_service import {{PascalName}}Service
+
+router = APIRouter(prefix="/{{url_name}}")
+
+
+@router.get("")
+def get_{{snake_name}}() -> {{PascalName}}Summary:
+    return {{PascalName}}Summary(**{{PascalName}}Service.summarize())
+
+
+@router.post("")
+def create_{{snake_name}}(data: {{PascalName}}CreateRequest) -> {{PascalName}}CreateResponse:
+    return {{PascalName}}CreateResponse(**{{PascalName}}Service.create(data))

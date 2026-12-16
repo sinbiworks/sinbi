@@ -33,6 +33,11 @@ export type TitanicSummary = {
   model_accuracies: { name: string; accuracy: number }[];
 };
 
+export type TitanicModelScores = {
+  model_scores: { rank: number; name: string; accuracy: number }[];
+  baseline_accuracy: number;
+};
+
 export type TitanicFeature = {
   name: string;
   label: string;
@@ -48,7 +53,19 @@ export type TitanicDerivedFeature = Pick<TitanicFeature, "name" | "label" | "dat
 
 export type FeatureUploadFile = { filename: string; content: string };
 
-export type FeatureSavedFile = { filename: string; size: number };
+export type FeaturePreview = {
+  row_count: number;
+  column_count: number;
+  columns: string[];
+  rows: string[][];
+};
+
+export type FeatureSavedFile = {
+  filename: string;
+  size: number;
+  preview: FeaturePreview | null;
+  preview_error: string | null;
+};
 
 export type TitanicPassenger = {
   sex: "female" | "male";
@@ -75,6 +92,7 @@ export type ApiResponses = {
   "/chat": { answer: string };
   "/contact-mail": SuccessResponse;
   "/titanic": TitanicSummary;
+  "/titanic/model-scores": TitanicModelScores;
   "/titanic/features": TitanicFeature[];
   "/titanic/derived-features": TitanicDerivedFeature[];
   "/titanic/predict": { survives: boolean };
@@ -122,6 +140,14 @@ function isTitanicDerivedFeatureList(value: unknown): value is TitanicDerivedFea
   );
 }
 
+const isStringList = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((item: unknown) => typeof item === "string");
+
+function isFeaturePreview(value: unknown): value is FeaturePreview {
+  return isRecord(value) && typeof value.row_count === "number" && typeof value.column_count === "number" &&
+    isStringList(value.columns) && Array.isArray(value.rows) && value.rows.every(isStringList);
+}
+
 export const responseValidators: { [Path in ApiPath]: (value: unknown) => value is ApiResponses[Path] } = {
   "/login": isSessionUser,
   "/logout": isSuccessResponse,
@@ -140,12 +166,20 @@ export const responseValidators: { [Path in ApiPath]: (value: unknown) => value 
     Array.isArray(value.model_accuracies) && value.model_accuracies.every((model: unknown) =>
       isRecord(model) && typeof model.name === "string" && typeof model.accuracy === "number",
     ),
+  "/titanic/model-scores": (value): value is TitanicModelScores =>
+    isRecord(value) && typeof value.baseline_accuracy === "number" &&
+    Array.isArray(value.model_scores) && value.model_scores.every((score: unknown) =>
+      isRecord(score) && typeof score.rank === "number" && typeof score.name === "string" &&
+      typeof score.accuracy === "number",
+    ),
   "/titanic/features": isTitanicFeatureList,
   "/titanic/derived-features": isTitanicDerivedFeatureList,
   "/titanic/predict": (value): value is ApiResponses["/titanic/predict"] =>
     isRecord(value) && typeof value.survives === "boolean",
   "/feature/upload": (value): value is ApiResponses["/feature/upload"] =>
     isRecord(value) && Array.isArray(value.saved_files) && value.saved_files.every((file: unknown) =>
-      isRecord(file) && typeof file.filename === "string" && typeof file.size === "number",
+      isRecord(file) && typeof file.filename === "string" && typeof file.size === "number" &&
+      (file.preview === null || isFeaturePreview(file.preview)) &&
+      (file.preview_error === null || typeof file.preview_error === "string"),
     ),
 };
