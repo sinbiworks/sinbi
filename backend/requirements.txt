@@ -9,3 +9,5 @@ seaborn
 xgboost-cpu
 openpyxl
 xlrd
+googlemaps
+PyJWT

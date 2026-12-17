@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { LayoutDashboard, LayoutGrid, LockKeyhole, SlidersHorizontal } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { LayoutDashboard, LayoutGrid, LockKeyhole, LogOut, SlidersHorizontal } from "lucide-react";
 import sinbisajuIcon from "../assets/sinbisaju.png";
 import titanicIcon from "../assets/titanic.png";
 import { useSiteStore } from "./SiteProvider";
@@ -14,7 +15,14 @@ const TILE_CLASS =
 const ICON_FRAME_CLASS = "grid size-11 place-items-center rounded-full bg-muted";
 
 export function SiteLauncher() {
+  const router = useRouter();
   const userEmail = useSiteStore((state) => state.userEmail);
+  const loggingOut = useSiteStore((state) => state.loggingOut);
+  const logout = useSiteStore((state) => state.logout);
+
+  async function handleLogout() {
+    if (await logout()) router.replace("/");
+  }
 
   return (
     <DropdownMenu>
@@ -37,14 +45,22 @@ export function SiteLauncher() {
         className="z-50 grid w-80 max-w-[calc(100vw-1.5rem)] grid-cols-3 gap-1 rounded-2xl border bg-popover p-3 text-popover-foreground shadow-lg"
       >
         {userEmail ? (
-          <DropdownMenuItem asChild className={TILE_CLASS}>
-            <Link href="/admin">
+          <>
+            <DropdownMenuItem className={TILE_CLASS} onSelect={() => void handleLogout()} disabled={loggingOut}>
               <span className={ICON_FRAME_CLASS}>
-                <LayoutDashboard className="size-6" aria-hidden="true" />
+                <LogOut className="size-6" aria-hidden="true" />
               </span>
-              관리실
-            </Link>
-          </DropdownMenuItem>
+              {loggingOut ? "로그아웃 중…" : "로그아웃"}
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild className={TILE_CLASS}>
+              <Link href="/admin">
+                <span className={ICON_FRAME_CLASS}>
+                  <LayoutDashboard className="size-6" aria-hidden="true" />
+                </span>
+                관리실
+              </Link>
+            </DropdownMenuItem>
+          </>
         ) : (
           <DropdownMenuItem asChild className={TILE_CLASS}>
             <Link href="/login">

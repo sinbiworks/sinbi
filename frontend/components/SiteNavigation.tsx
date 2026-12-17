@@ -119,15 +119,7 @@ export function SiteNavigation() {
             <Link href="/#conversation">대화기록</Link>
           </Button>
           {userEmail && (
-            <>
-              <span className="hidden max-w-48 truncate text-sm text-muted-foreground sm:inline">{userEmail}</span>
-              <Button asChild variant="outline">
-                <Link href="/admin" aria-current={segment === "admin" ? "page" : undefined}>관리실</Link>
-              </Button>
-              <Button variant="outline" type="button" onClick={() => void handleLogout()} disabled={loggingOut}>
-                {loggingOut ? "로그아웃 중…" : "로그아웃"}
-              </Button>
-            </>
+            <span className="hidden max-w-48 truncate text-sm text-muted-foreground sm:inline">{userEmail}</span>
           )}
           <SiteLauncher />
         </div>

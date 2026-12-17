@@ -7,13 +7,15 @@ from fastapi.middleware.cors import CORSMiddleware
 
 if __package__:
     from . import site_service
-    from .cctv.controller.cctv_controller import router as cctv_router
+    from .seoul.controller.cctv_controller import router as cctv_router
     from .launcher.feature.controller.feature_controller import router as feature_router
+    from .launcher.login.controller.login_controller import google_router
     from .titanic.controller.titanic_controller import router as titanic_router
 else:
     import site_service
-    from cctv.controller.cctv_controller import router as cctv_router
+    from seoul.controller.cctv_controller import router as cctv_router
     from launcher.feature.controller.feature_controller import router as feature_router
+    from launcher.login.controller.login_controller import google_router
     from titanic.controller.titanic_controller import router as titanic_router
 
 
@@ -121,5 +123,6 @@ def chat(data: site_service.Question) -> site_service.ChatAnswer:
 router.include_router(titanic_router)
 router.include_router(feature_router)
 router.include_router(cctv_router)
+router.include_router(google_router)
 app.include_router(router)
 app.include_router(router, prefix="/api")
