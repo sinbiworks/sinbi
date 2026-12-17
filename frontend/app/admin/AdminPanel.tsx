@@ -60,12 +60,12 @@ function AdminContent({ userEmail }: { userEmail: string }) {
     NAV_ITEMS.find((item) => item.id === tab)?.label ?? "관리 홈";
 
   return (
-    <div className="flex w-full flex-1 bg-background text-foreground">
-      <aside className="flex w-56 shrink-0 flex-col border-r border-foreground/40 p-5">
+    <div className="flex w-full flex-1 flex-col bg-background text-foreground md:flex-row">
+      <aside className="flex shrink-0 flex-col border-b border-foreground/40 p-4 md:w-56 md:border-r md:border-b-0 md:p-5">
         <div className="border border-foreground/40 bg-muted/60 px-3 py-2.5 text-center text-sm font-semibold">
           신비 관리실
         </div>
-        <nav aria-label="관리자 메뉴" className="mt-6 flex flex-col gap-1">
+        <nav aria-label="관리자 메뉴" className="mt-3 flex gap-1 md:mt-6 md:flex-col">
           {NAV_ITEMS.map((item) => {
             const active = tab === item.id;
             return (
@@ -73,7 +73,7 @@ function AdminContent({ userEmail }: { userEmail: string }) {
                 key={item.id}
                 type="button"
                 onClick={() => setTab(item.id)}
-                className={`w-full px-3 py-2 text-left text-sm transition-colors ${
+                className={`flex-1 px-3 py-2 text-center text-sm whitespace-nowrap transition-colors md:w-full md:flex-none md:text-left ${
                   active
                     ? "bg-accent font-semibold text-accent-foreground"
                     : "text-foreground/80 hover:bg-muted/60"
@@ -86,9 +86,9 @@ function AdminContent({ userEmail }: { userEmail: string }) {
         </nav>
       </aside>
 
-      <main className="flex flex-1 flex-col p-8 md:p-10">
+      <main className="flex min-w-0 flex-1 flex-col p-5 md:p-10">
         <header className="flex items-center justify-between gap-4">
-          <h1 className="text-2xl font-bold tracking-tight">{currentTitle}</h1>
+          <h1 className="text-2xl font-bold tracking-tight whitespace-nowrap">{currentTitle}</h1>
           <Button asChild variant="outline">
             <Link href="/">메인으로</Link>
           </Button>
@@ -148,17 +148,17 @@ function InquiryTable({ inquiries }: { inquiries: Inquiry[] }) {
       <thead>
         <tr className="border-b border-foreground/40 text-left">
           <th className="px-3 py-2.5 font-semibold">문의 제목</th>
-          <th className="w-28 px-3 py-2.5 font-semibold">접수일</th>
-          <th className="w-32 px-3 py-2.5 font-semibold">처리 상태</th>
+          <th className="px-3 py-2.5 font-semibold whitespace-nowrap md:w-28">접수일</th>
+          <th className="px-3 py-2.5 font-semibold whitespace-nowrap md:w-32">처리 상태</th>
         </tr>
       </thead>
       <tbody>
         {inquiries.map((inquiry) => (
           <tr key={inquiry.id} className="border-b border-foreground/30 last:border-b-0">
-            <td className="px-3 py-2.5">{inquiry.title}</td>
-            <td className="px-3 py-2.5">{inquiry.date}</td>
+            <td className="px-3 py-2.5 break-keep">{inquiry.title}</td>
+            <td className="px-3 py-2.5 whitespace-nowrap">{inquiry.date}</td>
             <td
-              className={`px-3 py-2.5 ${
+              className={`px-3 py-2.5 whitespace-nowrap ${
                 inquiry.status === "답변 대기"
                   ? "font-semibold text-red-700"
                   : "text-foreground/80"
