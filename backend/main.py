@@ -10,12 +10,14 @@ if __package__:
     from .seoul.controller.cctv_controller import router as cctv_router
     from .launcher.feature.controller.feature_controller import router as feature_router
     from .launcher.login.controller.login_controller import google_router
+    from .launcher.login.service.login_service import LoginService
     from .titanic.controller.titanic_controller import router as titanic_router
 else:
     import site_service
     from seoul.controller.cctv_controller import router as cctv_router
     from launcher.feature.controller.feature_controller import router as feature_router
     from launcher.login.controller.login_controller import google_router
+    from launcher.login.service.login_service import LoginService
     from titanic.controller.titanic_controller import router as titanic_router
 
 
@@ -61,8 +63,19 @@ def require_frontend(request: Request):
     raise HTTPException(403, "허용되지 않은 요청입니다.")
 
 
-async def current_user(naebiseo_access: str | None = Cookie(default=None)) -> site_service.SessionUser:
-    return await site_service.get_current_user(naebiseo_access)
+def google_email(naebiseo_google_session: str | None = Cookie(default=None)) -> str | None:
+    return LoginService.read_session(naebiseo_google_session).email if naebiseo_google_session else None
+
+
+async def current_user(
+    naebiseo_access: str | None = Cookie(default=None),
+    email: str | None = Depends(google_email),
+) -> site_service.SessionUser:
+    return await site_service.get_current_user(naebiseo_access, email)
+
+
+async def admin_user(user: site_service.SessionUser = Depends(current_user)) -> site_service.SessionUser:
+    return site_service.require_admin(user)
 
 
 @router.post("/contact-mail", dependencies=[Depends(require_frontend)])
@@ -89,17 +102,18 @@ async def me(user: site_service.SessionUser = Depends(current_user)) -> site_ser
 async def session_status(
     response: Response,
     naebiseo_access: str | None = Cookie(default=None),
+    email: str | None = Depends(google_email),
 ) -> site_service.SessionUser | None:
     response.headers["Cache-Control"] = "no-store"
-    return await site_service.get_session_status(naebiseo_access)
+    return await site_service.get_session_status(naebiseo_access, email)
 
 
-@router.get("/admin/inquiries", dependencies=[Depends(current_user)])
+@router.get("/admin/inquiries", dependencies=[Depends(admin_user)])
 def inquiries() -> list[site_service.Inquiry]:
     return site_service.list_inquiries()
 
 
-@router.get("/admin/inquiries/overview", dependencies=[Depends(current_user)])
+@router.get("/admin/inquiries/overview", dependencies=[Depends(admin_user)])
 def inquiry_overview() -> site_service.InquiryOverview:
     return site_service.get_inquiry_overview()
 
@@ -112,6 +126,9 @@ async def logout(
 ) -> site_service.SuccessResponse:
     result = await site_service.sign_out(naebiseo_access)
     response.delete_cookie(COOKIE, httponly=True, samesite="lax", secure=is_https(request))
+    response.delete_cookie(
+        LoginService.SESSION_COOKIE, httponly=True, samesite="lax", secure=LoginService.cookie_secure(),
+    )
     return result
 
 

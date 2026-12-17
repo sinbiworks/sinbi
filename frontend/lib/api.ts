@@ -1,7 +1,7 @@
 import { isRecord, responseValidators } from "./api-contract";
 import type { ApiArgs, ApiPath, ApiResponses } from "./api-contract";
 
-const API_BASE = (process.env.NEXT_PUBLIC_API_BASE ?? "/api").replace(/\/$/, "");
+export const API_BASE = (process.env.NEXT_PUBLIC_API_BASE ?? "/api").replace(/\/$/, "");
 
 export class ApiError extends Error {
   constructor(public readonly status: number, message: string) {

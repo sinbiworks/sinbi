@@ -17,6 +17,7 @@ const ICON_FRAME_CLASS = "grid size-11 place-items-center rounded-full bg-muted"
 export function SiteLauncher() {
   const router = useRouter();
   const userEmail = useSiteStore((state) => state.userEmail);
+  const isAdmin = useSiteStore((state) => state.isAdmin);
   const loggingOut = useSiteStore((state) => state.loggingOut);
   const logout = useSiteStore((state) => state.logout);
 
@@ -52,14 +53,16 @@ export function SiteLauncher() {
               </span>
               {loggingOut ? "로그아웃 중…" : "로그아웃"}
             </DropdownMenuItem>
-            <DropdownMenuItem asChild className={TILE_CLASS}>
-              <Link href="/admin">
-                <span className={ICON_FRAME_CLASS}>
-                  <LayoutDashboard className="size-6" aria-hidden="true" />
-                </span>
-                관리실
-              </Link>
-            </DropdownMenuItem>
+            {isAdmin && (
+              <DropdownMenuItem asChild className={TILE_CLASS}>
+                <Link href="/admin">
+                  <span className={ICON_FRAME_CLASS}>
+                    <LayoutDashboard className="size-6" aria-hidden="true" />
+                  </span>
+                  관리실
+                </Link>
+              </DropdownMenuItem>
+            )}
           </>
         ) : (
           <DropdownMenuItem asChild className={TILE_CLASS}>

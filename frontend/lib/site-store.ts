@@ -1,5 +1,6 @@
 import { createStore } from "zustand/vanilla";
 import { api, ApiError } from "./api";
+import type { SessionUser } from "./api-contract";
 
 type Message = { role: "나" | "신비" | "오류"; text: string };
 
@@ -11,10 +12,11 @@ type ChatState = {
 
 type SiteState = ChatState & {
   userEmail: string | null;
+  isAdmin: boolean;
   checkingSession: boolean;
   sessionMessage: string;
   loggingOut: boolean;
-  setSession: (email: string | null, message?: string) => void;
+  setSession: (user: SessionUser | null, message?: string) => void;
   logout: () => Promise<boolean>;
   setQuestion: (question: string) => void;
   sendQuestion: () => Promise<void>;
@@ -26,12 +28,14 @@ export function createSiteStore() {
   return createStore<SiteState>()((set, get) => ({
     ...emptyChat,
     userEmail: null,
+    isAdmin: false,
     checkingSession: true,
     sessionMessage: "",
     loggingOut: false,
-    setSession: (email, message = "") => set((state) => ({
-      ...(state.userEmail === email ? {} : emptyChat),
-      userEmail: email,
+    setSession: (user, message = "") => set((state) => ({
+      ...(state.userEmail === (user?.email ?? null) ? {} : emptyChat),
+      userEmail: user?.email ?? null,
+      isAdmin: user?.is_admin ?? false,
       checkingSession: false,
       sessionMessage: message,
     })),

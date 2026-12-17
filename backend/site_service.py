@@ -75,6 +75,7 @@ class Credentials(BaseModel):
 
 class SessionUser(BaseModel):
     email: str = Field(min_length=1)
+    is_admin: bool = False
 
 
 class Session(BaseModel):
@@ -205,20 +206,41 @@ async def auth_request(
     return result
 
 
-async def get_current_user(access_token: str | None) -> SessionUser:
+def admin_emails() -> set[str]:
+    """ADMIN_EMAILS(쉼표 구분)에 적힌 이메일만 관리자다. 값이 없으면 관리자도 없다."""
+    return {email.strip().lower() for email in os.getenv("ADMIN_EMAILS", "").split(",") if email.strip()}
+
+
+def to_session_user(email: str) -> SessionUser:
+    return SessionUser(email=email, is_admin=email.strip().lower() in admin_emails())
+
+
+def require_admin(user: SessionUser) -> SessionUser:
+    if not user.is_admin:
+        raise HTTPException(403, "관리자 권한이 없습니다.")
+    return user
+
+
+async def get_current_user(access_token: str | None, google_email: str | None = None) -> SessionUser:
+    """이메일 로그인(Supabase 토큰)을 먼저 보고, 없으면 구글 로그인 세션의 이메일을 쓴다."""
     if not access_token:
+        if google_email:
+            return to_session_user(google_email)
         raise HTTPException(401, "로그인해 주세요.")
     result = await auth_request("GET", "user", token=access_token)
     if not result.is_success:
         raise HTTPException(401, "다시 로그인해 주세요.")
     try:
-        return SessionUser.model_validate_json(result.content)
+        user = SessionUser.model_validate_json(result.content)
     except ValidationError as error:
         raise HTTPException(502, "인증 서버의 사용자 응답이 올바르지 않습니다.") from error
+    return to_session_user(user.email)
 
 
-async def get_session_status(access_token: str | None) -> SessionUser | None:
-    return await get_current_user(access_token) if access_token else None
+async def get_session_status(access_token: str | None, google_email: str | None = None) -> SessionUser | None:
+    if not access_token and not google_email:
+        return None
+    return await get_current_user(access_token, google_email)
 
 
 async def sign_in(data: Credentials) -> Session:
@@ -228,9 +250,11 @@ async def sign_in(data: Credentials) -> Session:
     if not result.is_success:
         raise HTTPException(401, "이메일 또는 비밀번호를 확인하세요.")
     try:
-        return Session.model_validate_json(result.content)
+        session = Session.model_validate_json(result.content)
     except ValidationError as error:
         raise HTTPException(502, "인증 서버의 로그인 응답이 올바르지 않습니다.") from error
+    session.user = to_session_user(session.user.email)
+    return session
 
 
 async def sign_out(access_token: str | None) -> SuccessResponse:

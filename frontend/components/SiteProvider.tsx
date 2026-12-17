@@ -30,9 +30,8 @@ export function SiteProvider({ children }: { children: ReactNode }) {
     api("/session")
       .then((user) => {
         if (!active) return;
-        const email = user?.email ?? null;
-        store.getState().setSession(email);
-        if (email && enteringHome && window.location.pathname === "/" && !window.location.hash) {
+        store.getState().setSession(user);
+        if (user?.is_admin && enteringHome && window.location.pathname === "/" && !window.location.hash) {
           router.replace("/admin");
         }
       })

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { api } from "@/lib/api";
+import { api, API_BASE } from "@/lib/api";
 import { useSiteStore } from "@/components/SiteProvider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,14 +11,15 @@ import { Input } from "@/components/ui/input";
 export function LoginForm() {
   const router = useRouter();
   const userEmail = useSiteStore((state) => state.userEmail);
+  const isAdmin = useSiteStore((state) => state.isAdmin);
   const checkingSession = useSiteStore((state) => state.checkingSession);
   const setSession = useSiteStore((state) => state.setSession);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
 
   useEffect(() => {
-    if (userEmail) router.replace("/admin");
-  }, [router, userEmail]);
+    if (userEmail) router.replace(isAdmin ? "/admin" : "/");
+  }, [router, userEmail, isAdmin]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -36,7 +37,7 @@ export function LoginForm() {
     try {
       await api("/login", { email, password });
       const user = await api("/me");
-      setSession(user.email);
+      setSession(user);
     } catch (error) {
       setError(error instanceof Error ? error.message : "로그인에 실패했습니다.");
     } finally {
@@ -58,6 +59,9 @@ export function LoginForm() {
         {error && <p role="alert">{error}</p>}
         <Button type="submit" size="lg" className="mt-2 px-4" disabled={checkingSession || pending || Boolean(userEmail)}>
           {pending ? "로그인 중…" : "로그인"}
+        </Button>
+        <Button asChild variant="outline" size="lg" className="px-4">
+          <a href={`${API_BASE}/auth/google/login`}>구글로 로그인</a>
         </Button>
       </form>
     </main>

@@ -1,5 +1,5 @@
 type Credentials = { email: string; password: string };
-type SessionUser = { email: string };
+export type SessionUser = { email: string; is_admin: boolean };
 type SuccessResponse = { ok: true };
 
 export type ContactAttachment = { filename: string; content: string };
@@ -107,7 +107,8 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function isSessionUser(value: unknown): value is SessionUser {
-  return isRecord(value) && typeof value.email === "string" && value.email.length > 0;
+  return isRecord(value) && typeof value.email === "string" && value.email.length > 0
+    && typeof value.is_admin === "boolean";
 }
 
 function isSuccessResponse(value: unknown): value is SuccessResponse {

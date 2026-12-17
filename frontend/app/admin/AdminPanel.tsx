@@ -18,6 +18,7 @@ const NAV_ITEMS: { id: AdminTab; label: string }[] = [
 
 export function AdminPanel() {
   const userEmail = useSiteStore((state) => state.userEmail);
+  const isAdmin = useSiteStore((state) => state.isAdmin);
   const checkingSession = useSiteStore((state) => state.checkingSession);
 
   if (checkingSession) {
@@ -28,7 +29,18 @@ export function AdminPanel() {
     );
   }
 
-  return userEmail ? <AdminContent key={userEmail} userEmail={userEmail} /> : <LoginForm />;
+  if (!userEmail) return <LoginForm />;
+  if (!isAdmin) {
+    return (
+      <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-8">
+        <p role="alert" className="text-sm text-destructive">관리자 권한이 없습니다. ({userEmail})</p>
+        <Button asChild variant="outline" className="mt-4">
+          <Link href="/">메인으로</Link>
+        </Button>
+      </main>
+    );
+  }
+  return <AdminContent key={userEmail} userEmail={userEmail} />;
 }
 
 function AdminContent({ userEmail }: { userEmail: string }) {

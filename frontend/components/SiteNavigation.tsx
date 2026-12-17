@@ -31,6 +31,7 @@ export function SiteNavigation() {
   const router = useRouter();
   const segment = useSelectedLayoutSegment();
   const userEmail = useSiteStore((state) => state.userEmail);
+  const isAdmin = useSiteStore((state) => state.isAdmin);
   const loggingOut = useSiteStore((state) => state.loggingOut);
   const logout = useSiteStore((state) => state.logout);
   const storedDarkMode = useSyncExternalStore(subscribeToTheme, readStoredDarkMode, () => true);
@@ -81,12 +82,14 @@ export function SiteNavigation() {
                     <DropdownMenuLabel className="truncate px-2.5 py-2 text-xs text-muted-foreground">
                       {userEmail}
                     </DropdownMenuLabel>
-                    <DropdownMenuItem asChild className={MENU_ITEM_CLASS}>
-                      <Link href="/admin">
-                        <LayoutDashboard className="size-4 shrink-0" aria-hidden="true" />
-                        관리실
-                      </Link>
-                    </DropdownMenuItem>
+                    {isAdmin && (
+                      <DropdownMenuItem asChild className={MENU_ITEM_CLASS}>
+                        <Link href="/admin">
+                          <LayoutDashboard className="size-4 shrink-0" aria-hidden="true" />
+                          관리실
+                        </Link>
+                      </DropdownMenuItem>
+                    )}
                     <DropdownMenuItem className={MENU_ITEM_CLASS} onSelect={() => void handleLogout()} disabled={loggingOut}>
                       <LogOut className="size-4 shrink-0" aria-hidden="true" />
                       로그아웃
