@@ -1,7 +1,7 @@
 import os
 import secrets
 import time
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlparse
 
 import httpx
 import jwt
@@ -41,6 +41,15 @@ class LoginService:
             "prompt": "select_account",
         }
         return f"{GOOGLE_AUTH_URL}?{urlencode(params)}", state
+
+    @staticmethod
+    def login_url_on_callback_host(request_host: str | None) -> str | None:
+        """로그인을 콜백과 다른 호스트(예: 127.0.0.1과 localhost)에서 시작하면 state 쿠키가 콜백에 전달되지 않는다.
+        이때는 콜백 호스트의 로그인 주소를 돌려줘서 그곳에서 다시 시작하게 한다. 같은 호스트면 None."""
+        callback = urlparse(_env("GOOGLE_REDIRECT_URI"))
+        if not request_host or urlparse(f"//{request_host}").hostname == callback.hostname:
+            return None
+        return f"{callback.scheme}://{callback.netloc}/auth/google/login"
 
     @staticmethod
     async def fetch_google_user(code: str) -> GoogleUser:

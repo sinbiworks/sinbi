@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Cookie, HTTPException, Response
+from fastapi import APIRouter, Cookie, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
 
 from ..model.login_model import GoogleUser, LogoutResponse
@@ -15,7 +15,12 @@ google_router = APIRouter(prefix="/auth/google")
 
 
 @google_router.get("/login")
-def google_login() -> RedirectResponse:
+def google_login(request: Request) -> RedirectResponse:
+    callback_host_login = LoginService.login_url_on_callback_host(
+        request.headers.get("x-forwarded-host") or request.headers.get("host")
+    )
+    if callback_host_login:
+        return RedirectResponse(callback_host_login, status_code=302)
     url, state = LoginService.build_login_url()
     response = RedirectResponse(url, status_code=302)
     response.set_cookie(
