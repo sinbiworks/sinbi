@@ -31,31 +31,34 @@ const SLIDERS: { key: "target_count" | "min_per_district" | "max_per_district"; 
 
 const strategyLabel = (value: AllocationStrategyName) => STRATEGIES.find((strategy) => strategy.value === value)?.label ?? value;
 
-export function AllocationSettings() {
+type AllocationSettingsProps = {
+  result: AllocationOptimizationResponse | null;
+  onResult: (result: AllocationOptimizationResponse | null) => void;
+};
+
+export function AllocationSettings({ result, onResult }: AllocationSettingsProps) {
   const [settings, setSettings] = useState<AllocationSettingsRequest>(DEFAULT_SETTINGS);
-  const [result, setResult] = useState<AllocationOptimizationResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
 
   const update = (next: Partial<AllocationSettingsRequest>) => {
     setSettings((current) => ({ ...current, ...next }));
-    setResult(null);
     setError(null);
   };
 
   const reset = () => {
     setSettings(DEFAULT_SETTINGS);
-    setResult(null);
     setError(null);
+    onResult(null);
   };
 
   const send = async () => {
     setSending(true);
     setError(null);
     try {
-      setResult(await api("/seoul/allocation", settings));
+      onResult(await api("/seoul/allocation", settings));
     } catch (caught: unknown) {
-      setResult(null);
+      onResult(null);
       setError(caught instanceof Error ? caught.message : "배분 조건을 전송하지 못했습니다.");
     } finally {
       setSending(false);
@@ -88,7 +91,7 @@ export function AllocationSettings() {
         </div>
       </div>
 
-      <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-[5.5rem_repeat(3,minmax(0,1fr))_9rem] lg:items-end">
+      <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-[5.5rem_repeat(3,minmax(0,1fr))_9rem] lg:items-start">
         <label className="grid gap-1.5 text-xs font-semibold">
           배분 연도
           <Input
@@ -101,21 +104,28 @@ export function AllocationSettings() {
           />
         </label>
         {SLIDERS.map((slider) => (
-          <label key={slider.key} className="grid gap-2 text-xs font-semibold">
-            <span className="flex justify-between gap-2">
-              {slider.label}
-              <span className="font-normal tabular-nums">{settings[slider.key].toLocaleString("ko-KR")}</span>
-            </span>
+          <div key={slider.key} className="grid gap-1.5 text-xs font-semibold">
+            <label htmlFor={`allocation-${slider.key}`}>{slider.label}</label>
             <input
               type="range"
               min={0}
               max={slider.max}
               step={slider.step}
               value={settings[slider.key]}
+              aria-label={`${slider.label} 슬라이더`}
               onChange={(event) => update({ [slider.key]: Number(event.target.value) })}
               className="h-9 w-full cursor-pointer accent-emerald-300"
             />
-          </label>
+            <Input
+              id={`allocation-${slider.key}`}
+              type="number"
+              min={0}
+              max={slider.max}
+              value={settings[slider.key]}
+              onChange={(event) => update({ [slider.key]: Number(event.target.value) })}
+              className="h-8 text-xs font-normal"
+            />
+          </div>
         ))}
         <label className="grid gap-1.5 text-xs font-semibold">
           배분 전략
@@ -137,40 +147,45 @@ export function AllocationSettings() {
       </div>
 
       <div className="mt-4 border-t pt-3 text-[11px]">
-        <p className="text-muted-foreground">서울 25개 구 · 입력값만 확인하며 아래 지도는 바뀌지 않습니다.</p>
+        <p className="text-muted-foreground">
+          서울 25개 구 · 전송하면 예상 검거율이 가장 높아지도록 구별 신규 CCTV를 배분해 아래 표와 지도에 표시합니다. 검거율 효과는
+          &quot;신규 CCTV가 그 구의 미검거 사건을 전체 CCTV 중 신규 비율만큼 검거로 바꾼다&quot;고 가정한 추정치입니다.
+        </p>
         {error && <p role="alert" className="mt-2 text-destructive">{error}</p>}
         {result && (
-          <div role="status" className="mt-3 grid gap-3">
-            <p className="font-semibold">
-              전송 완료 · {result.year}년 · {result.target_count.toLocaleString("ko-KR")}대 · 구별 {result.min_per_district}~
-              {result.max_per_district}대 · {strategyLabel(result.strategy)}
-            </p>
-            <p>
-              서울 전체 검거율 <span className="tabular-nums">{result.current_arrest_rate.toFixed(2)}%</span> →{" "}
-              <span className="font-semibold text-emerald-500 tabular-nums">{result.expected_arrest_rate.toFixed(2)}%</span>{" "}
-              <span className="text-muted-foreground">(모델 추정)</span>
-            </p>
+          <div role="status" className="mt-4 grid gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+              <p>
+                {result.year}년 · <span className="font-semibold">{strategyLabel(result.strategy)}</span> ·{" "}
+                {result.target_count.toLocaleString("ko-KR")}대 (구별 {result.min_per_district}~{result.max_per_district}대)
+              </p>
+              <p>
+                서울 예상 검거율 <span className="tabular-nums">{result.current_arrest_rate.toFixed(2)}%</span> →{" "}
+                <span className="font-semibold tabular-nums">{result.expected_arrest_rate.toFixed(2)}%</span>{" "}
+                <span className="text-muted-foreground tabular-nums">
+                  (+{(result.expected_arrest_rate - result.current_arrest_rate).toFixed(2)}%p)
+                </span>
+              </p>
+            </div>
             <div className="max-h-72 overflow-auto rounded-xl border">
               <table className="w-full text-left">
                 <thead className="sticky top-0 bg-muted">
                   <tr>
-                    <th scope="col" className="px-3 py-1.5 font-medium">자치구</th>
-                    <th scope="col" className="px-3 py-1.5 text-right font-medium">신규 배분</th>
-                    <th scope="col" className="px-3 py-1.5 text-right font-medium">기존 CCTV</th>
-                    <th scope="col" className="px-3 py-1.5 text-right font-medium">검거율 현재 → 예상</th>
+                    <th scope="col" className="px-3 py-2 font-medium">순위</th>
+                    <th scope="col" className="px-3 py-2 font-medium">자치구</th>
+                    <th scope="col" className="px-3 py-2 font-medium">현재 CCTV</th>
+                    <th scope="col" className="px-3 py-2 font-medium">신규 배분</th>
+                    <th scope="col" className="px-3 py-2 font-medium">예상 검거율</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {result.allocations.map((allocation) => (
+                  {result.allocations.map((allocation, index) => (
                     <tr key={allocation.district} className="border-t">
+                      <td className="px-3 py-1.5 tabular-nums">{index + 1}</td>
                       <td className="px-3 py-1.5">{allocation.district}</td>
-                      <td className="px-3 py-1.5 text-right font-semibold tabular-nums">
-                        {allocation.allocated_count.toLocaleString("ko-KR")}대
-                      </td>
-                      <td className="px-3 py-1.5 text-right text-muted-foreground tabular-nums">
-                        {allocation.cctv_count.toLocaleString("ko-KR")}대
-                      </td>
-                      <td className="px-3 py-1.5 text-right tabular-nums">
+                      <td className="px-3 py-1.5 tabular-nums">{allocation.cctv_count.toLocaleString("ko-KR")}대</td>
+                      <td className="px-3 py-1.5 tabular-nums">+{allocation.allocated_count.toLocaleString("ko-KR")}대</td>
+                      <td className="px-3 py-1.5 tabular-nums">
                         {allocation.current_arrest_rate.toFixed(2)}% → {allocation.expected_arrest_rate.toFixed(2)}%
                       </td>
                     </tr>
@@ -178,10 +193,6 @@ export function AllocationSettings() {
                 </tbody>
               </table>
             </div>
-            <p className="text-muted-foreground">
-              예상 검거율은 &quot;신규 CCTV가 그 구의 미검거 사건을 전체 CCTV 중 신규 비율만큼 검거로 바꾼다&quot;는 가정으로 계산한 값입니다.
-              05단계에서 CCTV 대수와 검거율은 뚜렷한 관계가 없었으므로 실제 효과는 따로 검증해야 합니다.
-            </p>
           </div>
         )}
       </div>

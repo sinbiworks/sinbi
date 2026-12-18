@@ -81,6 +81,7 @@ class AllocationSettingsRequest(BaseModel):
 class DistrictAllocation(BaseModel):
     district: str
     allocated_count: int
+    allocation_level: int
     cctv_count: int
     current_arrest_rate: float
     expected_arrest_rate: float

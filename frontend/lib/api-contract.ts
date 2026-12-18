@@ -100,6 +100,7 @@ export type AllocationSettingsRequest = {
 export type DistrictAllocation = {
   district: string;
   allocated_count: number;
+  allocation_level: number;
   cctv_count: number;
   current_arrest_rate: number;
   expected_arrest_rate: number;
@@ -258,7 +259,7 @@ export const responseValidators: { [Path in ApiPath]: (value: unknown) => value 
       .every((key) => typeof value[key] === "number") &&
     Array.isArray(value.allocations) && value.allocations.every((allocation: unknown) =>
       isRecord(allocation) && typeof allocation.district === "string" &&
-      ["allocated_count", "cctv_count", "current_arrest_rate", "expected_arrest_rate"]
+      ["allocated_count", "allocation_level", "cctv_count", "current_arrest_rate", "expected_arrest_rate"]
         .every((key) => typeof allocation[key] === "number"),
     ),
 };

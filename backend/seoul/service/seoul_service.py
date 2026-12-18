@@ -9,6 +9,7 @@ from .allocation_service import AllocationService
 from .merge_service import MERGE_CSV_PATH
 
 SUPPORTED_STRATEGIES = {"integer_programming"}
+LEVEL_COUNT = 5
 
 
 class SeoulService:
@@ -78,6 +79,12 @@ class SeoulService:
             if allocated[name] < allocation_request.max_per_district:
                 heapq.heappush(heap, (-SeoulService.marginal_gain(districts[index], allocated[name]), name, index))
 
+        lowest, highest = min(allocated.values()), max(allocated.values())
+        # 지도 색 단계: 배분 대수의 최소~최대를 5개 등간격 구간으로 나눈 0~4
+        levels = {
+            name: 0 if highest == lowest else min(int((count - lowest) / (highest - lowest) * LEVEL_COUNT), LEVEL_COUNT - 1)
+            for name, count in allocated.items()
+        }
         total_crime = sum(district.crime_count for district in districts)
         total_arrest = sum(district.arrest_count for district in districts)
         total_expected = sum(SeoulService.expected_arrests(district, allocated[district.district]) for district in districts)
@@ -86,6 +93,7 @@ class SeoulService:
                 {
                     "district": district.district,
                     "allocated_count": allocated[district.district],
+                    "allocation_level": levels[district.district],
                     "cctv_count": district.cctv_count,
                     "current_arrest_rate": round(district.arrest_count / district.crime_count * 100, 2),
                     "expected_arrest_rate": round(

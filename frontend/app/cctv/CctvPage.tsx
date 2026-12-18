@@ -26,6 +26,7 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import type { AllocationOptimizationResponse } from "@/lib/api-contract";
 import { AllocationSettings } from "./AllocationSettings";
 import { CrimeMap } from "./CrimeMap";
 
@@ -978,6 +979,7 @@ const SIMULATION_TABS = [
 
 function AllocationSimulation() {
   const [activeTab, setActiveTab] = useState(SIMULATION_TABS[0].id);
+  const [allocation, setAllocation] = useState<AllocationOptimizationResponse | null>(null);
 
   return (
     <section aria-labelledby="allocation-simulation-title" className="mx-auto grid max-w-4xl gap-3 rounded-2xl border p-4">
@@ -990,7 +992,7 @@ function AllocationSimulation() {
           </div>
         ))}
       </dl>
-      <AllocationSettings />
+      <AllocationSettings result={allocation} onResult={setAllocation} />
       <div role="tablist" aria-label="시뮬레이션 자료" className="flex gap-1 border-b">
         {SIMULATION_TABS.map((tab) => (
           <button
@@ -1008,7 +1010,7 @@ function AllocationSimulation() {
         ))}
       </div>
       <div role="tabpanel" id="simulation-panel-map" aria-labelledby="simulation-tab-map" hidden={activeTab !== "map"}>
-        <CrimeMap />
+        <CrimeMap allocation={allocation} />
       </div>
       <div role="tabpanel" id="simulation-panel-correlation" aria-labelledby="simulation-tab-correlation" hidden={activeTab !== "correlation"}>
         <ChartTabs tabs={CORRELATION_TABS} label="범죄 상관관계 그래프" />
@@ -1026,7 +1028,7 @@ function AllocationSimulation() {
         ))}
       </ul>
       <p className="text-xs text-muted-foreground">
-        지도는 2021년 범죄·검거, 2025년 CCTV·인구 데이터입니다. 2027년 배분 결과는 아직 반영되지 않았습니다.
+        Folium 지도와 같은 자치구별 지표입니다. 범죄·검거는 2021년, CCTV·인구는 2025년 기준입니다. 전송하면 신규 배분 결과가 지도에 함께 표시됩니다.
       </p>
     </section>
   );
