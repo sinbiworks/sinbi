@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { LayoutDashboard, LayoutGrid, LockKeyhole, LogOut, SlidersHorizontal } from "lucide-react";
+import { Cctv, LayoutDashboard, LayoutGrid, LockKeyhole, LogOut, SlidersHorizontal } from "lucide-react";
 import sinbisajuIcon from "../assets/sinbisaju.png";
 import titanicIcon from "../assets/titanic.png";
 import { useSiteStore } from "./SiteProvider";
@@ -88,6 +88,14 @@ export function SiteLauncher() {
               <Image src={titanicIcon} alt="" width={36} height={36} className="size-9 dark:invert" />
             </span>
             타이타닉
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild className={TILE_CLASS}>
+          <Link href="/cctv">
+            <span className={ICON_FRAME_CLASS}>
+              <Cctv className="size-6" aria-hidden="true" />
+            </span>
+            CCTV
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild className={TILE_CLASS}>

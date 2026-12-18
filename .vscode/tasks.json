@@ -1,0 +1,15 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "기본 클래스 자동 생성",
+      "type": "process",
+      "command": "python",
+      "args": ["${workspaceFolder}/.vscode/class_stub_watcher.py"],
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "reveal": "never", "panel": "dedicated" },
+      "runOptions": { "runOn": "folderOpen" }
+    }
+  ]
+}

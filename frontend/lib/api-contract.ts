@@ -73,6 +73,45 @@ export type TitanicPassenger = {
   passenger_class: number;
 };
 
+export type CrimeMapMetricKey = "crime_count" | "crime_per_10k" | "arrest_count" | "cctv_count" | "population";
+
+export type CrimeMap = {
+  metrics: { key: CrimeMapMetricKey; label: string }[];
+  colors: string[];
+  districts: {
+    name: string;
+    rings: number[][][];
+    values: Record<CrimeMapMetricKey, number>;
+    levels: Record<CrimeMapMetricKey, number>;
+  }[];
+  police_stations: { name: string; district: string; latitude: number; longitude: number }[];
+};
+
+export type AllocationStrategyName = "equal" | "proportional" | "weighted" | "greedy" | "integer_programming";
+
+export type AllocationSettingsRequest = {
+  year: number;
+  target_count: number;
+  min_per_district: number;
+  max_per_district: number;
+  strategy: AllocationStrategyName;
+};
+
+export type DistrictAllocation = {
+  district: string;
+  allocated_count: number;
+  cctv_count: number;
+  current_arrest_rate: number;
+  expected_arrest_rate: number;
+};
+
+export type AllocationOptimizationResponse = AllocationSettingsRequest & {
+  district_count: number;
+  current_arrest_rate: number;
+  expected_arrest_rate: number;
+  allocations: DistrictAllocation[];
+};
+
 type ApiRequests = {
   "/login": Credentials;
   "/logout": Record<string, never>;
@@ -80,6 +119,7 @@ type ApiRequests = {
   "/contact-mail": ContactMail;
   "/titanic/predict": TitanicPassenger;
   "/feature/upload": { files: FeatureUploadFile[] };
+  "/seoul/allocation": AllocationSettingsRequest;
 };
 
 export type ApiResponses = {
@@ -97,6 +137,8 @@ export type ApiResponses = {
   "/titanic/derived-features": TitanicDerivedFeature[];
   "/titanic/predict": { survives: boolean };
   "/feature/upload": { saved_files: FeatureSavedFile[] };
+  "/cctv/map": CrimeMap;
+  "/seoul/allocation": AllocationOptimizationResponse;
 };
 
 export type ApiPath = keyof ApiResponses;
@@ -149,6 +191,31 @@ function isFeaturePreview(value: unknown): value is FeaturePreview {
     isStringList(value.columns) && Array.isArray(value.rows) && value.rows.every(isStringList);
 }
 
+const CRIME_MAP_METRIC_KEYS: CrimeMapMetricKey[] = ["crime_count", "crime_per_10k", "arrest_count", "cctv_count", "population"];
+
+const isNumberRecord = (value: unknown): value is Record<CrimeMapMetricKey, number> =>
+  isRecord(value) && CRIME_MAP_METRIC_KEYS.every((key) => typeof value[key] === "number");
+
+function isCrimeMap(value: unknown): value is CrimeMap {
+  return isRecord(value) && isStringList(value.colors) &&
+    Array.isArray(value.metrics) && value.metrics.every((metric: unknown) =>
+      isRecord(metric) && CRIME_MAP_METRIC_KEYS.some((key) => key === metric.key) && typeof metric.label === "string",
+    ) &&
+    Array.isArray(value.districts) && value.districts.every((district: unknown) =>
+      isRecord(district) && typeof district.name === "string" &&
+      isNumberRecord(district.values) && isNumberRecord(district.levels) &&
+      Array.isArray(district.rings) && district.rings.every((ring: unknown) =>
+        Array.isArray(ring) && ring.every((point: unknown) =>
+          Array.isArray(point) && point.length === 2 && point.every((coordinate: unknown) => typeof coordinate === "number"),
+        ),
+      ),
+    ) &&
+    Array.isArray(value.police_stations) && value.police_stations.every((station: unknown) =>
+      isRecord(station) && typeof station.name === "string" && typeof station.district === "string" &&
+      typeof station.latitude === "number" && typeof station.longitude === "number",
+    );
+}
+
 export const responseValidators: { [Path in ApiPath]: (value: unknown) => value is ApiResponses[Path] } = {
   "/login": isSessionUser,
   "/logout": isSuccessResponse,
@@ -182,5 +249,16 @@ export const responseValidators: { [Path in ApiPath]: (value: unknown) => value 
       isRecord(file) && typeof file.filename === "string" && typeof file.size === "number" &&
       (file.preview === null || isFeaturePreview(file.preview)) &&
       (file.preview_error === null || typeof file.preview_error === "string"),
+    ),
+  "/cctv/map": isCrimeMap,
+  "/seoul/allocation": (value): value is AllocationOptimizationResponse =>
+    isRecord(value) && typeof value.strategy === "string" &&
+    ["equal", "proportional", "weighted", "greedy", "integer_programming"].includes(value.strategy) &&
+    ["year", "target_count", "min_per_district", "max_per_district", "district_count", "current_arrest_rate", "expected_arrest_rate"]
+      .every((key) => typeof value[key] === "number") &&
+    Array.isArray(value.allocations) && value.allocations.every((allocation: unknown) =>
+      isRecord(allocation) && typeof allocation.district === "string" &&
+      ["allocated_count", "cctv_count", "current_arrest_rate", "expected_arrest_rate"]
+        .every((key) => typeof allocation[key] === "number"),
     ),
 };

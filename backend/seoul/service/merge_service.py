@@ -4,7 +4,7 @@ import pandas as pd
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 DERIVED_DIR = DATA_DIR / "derived_data"
-MERGE_CSV_PATH = DATA_DIR / "merge.csv"
+MERGE_CSV_PATH = DERIVED_DIR / "_merge.csv"
 DISTRICT_FILES = ["_cctv.csv", "_crime.csv", "_population.csv"]
 POLICE_STATION_FILE = "_police_station.csv"
 DISTRICT_COUNT = 25
@@ -26,7 +26,7 @@ class MergeService:
 
     @staticmethod
     def save_merge_csv(path: Path = MERGE_CSV_PATH) -> Path:
-        """derived_data의 구별 파일을 구(district) 기준으로 합쳐 merge.csv로 저장한다.
+        """derived_data의 구별 파일을 구(district) 기준으로 합쳐 _merge.csv로 저장한다.
         경찰서가 2곳 이상인 구는 위도·경도를 평균 낸다."""
         police = (
             MergeService._read(POLICE_STATION_FILE)

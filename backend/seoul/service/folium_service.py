@@ -1,19 +1,18 @@
 import json
 from pathlib import Path
 
-import folium
 import pandas as pd
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 GEO_JSON_PATH = DATA_DIR / "geo_data" / "seoul.json"
-MERGE_CSV_PATH = DATA_DIR / "merge.csv"
+MERGE_CSV_PATH = DATA_DIR / "derived_data" / "_merge.csv"
 POLICE_STATION_CSV_PATH = DATA_DIR / "police_station.csv"
 CRIME_MAP_HTML_PATH = DATA_DIR / "seoul_crime_map.html"
 SEOUL_CENTER = [37.5642, 126.9897]
 DISTRICT_COLUMN = "구"
 CRIME_PER_10K = "인구 1만 명당 범죄"
 
-# (merge.csv 열 또는 계산 열, 지도 오른쪽 위 선택지 이름)
+# (_merge.csv 열 또는 계산 열, 지도 오른쪽 위 선택지 이름)
 METRICS = [
     ("범죄(건)", "범죄 건수 (2021)"),
     (CRIME_PER_10K, "인구 1만 명당 범죄 (2021 범죄 ÷ 2025 인구)"),
@@ -21,8 +20,10 @@ METRICS = [
     ("CCTV", "CCTV 수 (2025)"),
     ("인구수", "인구 (2025)"),
 ]
-# 낮음 → 높음, 차분한 붉은 계열 5단계
-COLORS = ["#efe0d2", "#dfb39f", "#cc8a7c", "#b4666b", "#954a5b"]
+# METRICS 순서와 같은 API 응답용 영문 키
+METRIC_KEYS = ["crime_count", "crime_per_10k", "arrest_count", "cctv_count", "population"]
+# 낮음 → 높음, 붉은 계열 5단계
+COLORS = ["#fee5d9", "#fcae91", "#fb6a4a", "#de2d26", "#a50f15"]
 ESRI_GRAY_TILES = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}"
 ESRI_ATTRIBUTION = "Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ"
 
@@ -46,7 +47,7 @@ class FoliumService:
         required = {DISTRICT_COLUMN, "범죄(건)", "검거(건)", "CCTV", "인구수"}
         missing = required - set(data.columns)
         if missing:
-            raise ValueError(f"merge.csv 필수 열 누락: {sorted(missing)}")
+            raise ValueError(f"_merge.csv 필수 열 누락: {sorted(missing)}")
         data[CRIME_PER_10K] = (data["범죄(건)"] / data["인구수"] * 10_000).round(1)
         return data.set_index(DISTRICT_COLUMN)
 
@@ -57,14 +58,55 @@ class FoliumService:
         return {district: COLORS[int(level)] for district, level in levels.items()}
 
     @staticmethod
-    def save_crime_map(path: Path = CRIME_MAP_HTML_PATH) -> Path:
-        """seoul.json 구 경계에 merge.csv 지표를 붉은 계열 5분위로 칠하고,
-        지표 선택(라디오)·경찰서 위치(체크박스)·범례가 있는 HTML 지도로 저장한다."""
+    def build_crime_map() -> dict:
+        """save_crime_map과 같은 데이터·5분위 색 구간을 프론트 지도용 영문 키 구조로 만든다."""
         geo = json.loads(GEO_JSON_PATH.read_text(encoding="utf-8"))
         data = FoliumService._load_data()
         geo_districts = {feature["id"] for feature in geo["features"]}
         if geo_districts != set(data.index):
-            raise ValueError(f"seoul.json과 merge.csv의 구가 다릅니다: {sorted(geo_districts ^ set(data.index))}")
+            raise ValueError(f"seoul.json과 _merge.csv의 구가 다릅니다: {sorted(geo_districts ^ set(data.index))}")
+
+        levels = {
+            key: pd.qcut(data[column], 5, labels=False).astype(int)
+            for key, (column, _) in zip(METRIC_KEYS, METRICS)
+        }
+        districts = [
+            {
+                "name": feature["id"],
+                "rings": feature["geometry"]["coordinates"],
+                "values": {key: float(data.loc[feature["id"], column]) for key, (column, _) in zip(METRIC_KEYS, METRICS)},
+                "levels": {key: int(levels[key][feature["id"]]) for key in METRIC_KEYS},
+            }
+            for feature in geo["features"]
+        ]
+        police = pd.read_csv(POLICE_STATION_CSV_PATH, encoding="utf-8-sig")
+        police_stations = [
+            {
+                "name": station["경찰서"],
+                "district": station["구"],
+                "latitude": float(station["위도"]),
+                "longitude": float(station["경도"]),
+            }
+            for _, station in police.iterrows()
+        ]
+        return {
+            "metrics": [{"key": key, "label": label} for key, (_, label) in zip(METRIC_KEYS, METRICS)],
+            "colors": COLORS,
+            "districts": districts,
+            "police_stations": police_stations,
+        }
+
+    @staticmethod
+    def save_crime_map(path: Path = CRIME_MAP_HTML_PATH) -> Path:
+        """seoul.json 구 경계에 _merge.csv 지표를 붉은 계열 5분위로 칠하고,
+        지표 선택(라디오)·경찰서 위치(체크박스)·범례가 있는 HTML 지도로 저장한다."""
+        import folium  # HTML 저장에만 필요하므로 API 서버(requirements.txt)에는 넣지 않는다.
+
+        geo = json.loads(GEO_JSON_PATH.read_text(encoding="utf-8"))
+        data = FoliumService._load_data()
+        geo_districts = {feature["id"] for feature in geo["features"]}
+        if geo_districts != set(data.index):
+            raise ValueError(f"seoul.json과 _merge.csv의 구가 다릅니다: {sorted(geo_districts ^ set(data.index))}")
 
         # 마우스를 올리면 모든 지표가 보이도록 GeoJSON 속성에 값을 넣는다.
         for feature in geo["features"]:
