@@ -42,7 +42,6 @@ app.add_middleware(
     allow_headers=["Content-Type"],
 )
 
-
 def is_https(request: Request) -> bool:
     proto = request.headers.get("x-forwarded-proto") or request.url.scheme
     return proto == "https"
@@ -118,6 +117,16 @@ def inquiries() -> list[site_service.Inquiry]:
 @router.get("/admin/inquiries/overview", dependencies=[Depends(admin_user)])
 def inquiry_overview() -> site_service.InquiryOverview:
     return site_service.get_inquiry_overview()
+
+
+@router.get("/admin/mails", dependencies=[Depends(admin_user)])
+async def admin_mails() -> site_service.AdminMailList:
+    return await site_service.list_contact_mails()
+
+
+@router.post("/send-email", dependencies=[Depends(require_frontend), Depends(admin_user)])
+def send_email(data: site_service.AdminSendMail) -> site_service.SuccessResponse:
+    return site_service.send_admin_mail(data)
 
 
 @router.post("/logout", dependencies=[Depends(require_frontend)])

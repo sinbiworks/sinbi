@@ -7,13 +7,17 @@ import type { Inquiry, InquiryOverview } from "@/lib/api-contract";
 import { useSiteStore } from "@/components/SiteProvider";
 import { Button } from "@/components/ui/button";
 import { LoginForm } from "../login/LoginForm";
+import { AgentOffice } from "./AgentOffice";
+import { MailManager } from "./MailManager";
 
-type AdminTab = "home" | "members" | "inquiries";
+type AdminTab = "home" | "members" | "inquiries" | "agents" | "mail";
 
 const NAV_ITEMS: { id: AdminTab; label: string }[] = [
+  { id: "agents", label: "에이전트 사무실" },
   { id: "home", label: "관리 홈" },
   { id: "members", label: "회원 관리" },
   { id: "inquiries", label: "문의 관리" },
+  { id: "mail", label: "메일 관리" },
 ];
 
 export function AdminPanel() {
@@ -45,7 +49,7 @@ export function AdminPanel() {
 
 function AdminContent({ userEmail }: { userEmail: string }) {
   const setSession = useSiteStore((state) => state.setSession);
-  const [tab, setTab] = useState<AdminTab>("home");
+  const [tab, setTab] = useState<AdminTab>("agents");
   const [overview, setOverview] = useState<InquiryOverview | null>(null);
   const [inquiryError, setInquiryError] = useState("");
 
@@ -69,7 +73,7 @@ function AdminContent({ userEmail }: { userEmail: string }) {
   }, [setSession]);
 
   const currentTitle =
-    NAV_ITEMS.find((item) => item.id === tab)?.label ?? "관리 홈";
+    NAV_ITEMS.find((item) => item.id === tab)?.label ?? "에이전트 사무실";
 
   return (
     <div className="flex w-full flex-1 flex-col bg-background text-foreground md:flex-row">
@@ -106,7 +110,7 @@ function AdminContent({ userEmail }: { userEmail: string }) {
           </Button>
         </header>
 
-        {tab !== "members" && !overview && (
+        {(tab === "home" || tab === "inquiries") && !overview && (
           inquiryError
             ? <p role="alert" className="mt-4 text-sm text-destructive">{inquiryError}</p>
             : <p role="status" className="mt-4 text-sm">문의를 불러오는 중입니다.</p>
@@ -140,6 +144,10 @@ function AdminContent({ userEmail }: { userEmail: string }) {
             </p>
           </section>
         )}
+
+        {tab === "agents" && <AgentOffice onOpenAgent={(screen) => setTab(screen)} />}
+
+        {tab === "mail" && <MailManager onBack={() => setTab("agents")} />}
 
         {tab === "inquiries" && overview && (
           <section className="mt-6 flex flex-col gap-3">

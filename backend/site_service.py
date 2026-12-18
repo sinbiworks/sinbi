@@ -1,11 +1,12 @@
 from base64 import b64decode
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 import os
 from pathlib import Path
 import re
 from typing import Annotated, Literal
 
 import httpx
+import resend
 from fastapi import HTTPException
 from pydantic import BaseModel, EmailStr, Field, StringConstraints, UUID4, ValidationError
 
@@ -188,6 +189,98 @@ async def send_contact_mail(data: ContactMail) -> SuccessResponse:
         raise HTTPException(502, CONTACT_SEND_ERROR) from error
     if not isinstance(payload, dict) or not isinstance(payload.get("id"), str):
         raise HTTPException(502, CONTACT_SEND_ERROR)
+    return SuccessResponse(ok=True)
+
+
+KST = timezone(timedelta(hours=9))
+MAIL_STATUS_LABELS = {
+    "delivered": "전달됨", "sent": "발송됨", "queued": "대기 중", "scheduled": "예약됨",
+    "bounced": "반송됨", "complained": "스팸 신고", "delivery_delayed": "지연",
+    "opened": "열람", "clicked": "링크 클릭", "failed": "실패", "canceled": "취소",
+}
+
+
+class AdminMail(BaseModel):
+    id: str
+    subject: str
+    reply_to: str
+    received_at: str
+    status: str
+
+
+class AdminMailList(BaseModel):
+    mails: list[AdminMail]
+
+
+async def list_contact_mails() -> AdminMailList:
+    """Resend 발송 기록에서 사이트 메일 창으로 받은 메일만 골라 최근 순으로 돌려준다."""
+    api_key = os.getenv("RESEND_API_KEY")
+    if not api_key:
+        raise HTTPException(503, "RESEND_API_KEY 설정이 필요합니다.")
+    try:
+        async with httpx.AsyncClient(timeout=12) as client:
+            result = await client.get(
+                "https://api.resend.com/emails",
+                params={"limit": 100},
+                headers={"Authorization": f"Bearer {api_key}"},
+            )
+    except httpx.RequestError as error:
+        raise HTTPException(502, "메일 목록을 불러오지 못했습니다.") from error
+    if result.status_code in (401, 403):
+        raise HTTPException(503, "메일 목록을 보려면 Resend 전체 권한(Full access) 키가 필요합니다.")
+    if not result.is_success:
+        raise HTTPException(502, "메일 목록을 불러오지 못했습니다.")
+    try:
+        rows = result.json()["data"]
+        mails = []
+        for row in rows:
+            if CONTACT_TO_EMAIL not in (row.get("to") or []):
+                continue
+            reply_to = row.get("reply_to") or []
+            received_at = datetime.fromisoformat(row["created_at"]).astimezone(KST)
+            mails.append(AdminMail(
+                id=row["id"],
+                subject=(row.get("subject") or "").removeprefix("[Sinbi] "),
+                reply_to=reply_to[0] if reply_to else "",
+                received_at=f"{received_at:%Y.%m.%d %H:%M}",
+                status=MAIL_STATUS_LABELS.get(row.get("last_event") or "", row.get("last_event") or "알 수 없음"),
+            ))
+    except (ValueError, KeyError, TypeError) as error:
+        raise HTTPException(502, "메일 목록 형식이 올바르지 않습니다.") from error
+    return AdminMailList(mails=mails)
+
+
+class AdminSendMail(BaseModel):
+    to: EmailStr
+    subject: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=150, pattern=r"^[^\x00-\x1f\x7f]+$")]
+    message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=10000)]
+    request_id: UUID4
+
+
+def send_admin_mail(data: AdminSendMail) -> SuccessResponse:
+    """관리자가 메일 관리 화면에서 쓴 메일을 hello@sinbiworks.com 이름으로 보낸다. 답장도 같은 주소로 온다."""
+    api_key = os.getenv("RESEND_API_KEY")
+    if not api_key:
+        raise HTTPException(503, "RESEND_API_KEY 설정이 필요합니다.")
+    resend.api_key = api_key
+    try:
+        result = resend.Emails.send(
+            {
+                "from": f"Sinbi <{CONTACT_TO_EMAIL}>",
+                "to": [data.to],
+                "reply_to": CONTACT_TO_EMAIL,
+                "subject": data.subject,
+                "text": data.message,
+            },
+            {"idempotency_key": f"admin-mail/{data.request_id}"},
+        )
+    except resend.exceptions.RateLimitError as error:
+        raise HTTPException(429, "발송 요청이 많습니다. 잠시 후 다시 시도해 주세요.") from error
+    except resend.exceptions.ResendError as error:
+        print(f"[send-email] Resend 오류: {error}")
+        raise HTTPException(502, "메일을 보내지 못했습니다. 받는 주소를 확인하고 다시 시도해 주세요.") from error
+    if not isinstance(result.get("id"), str):
+        raise HTTPException(502, "메일을 보내지 못했습니다.")
     return SuccessResponse(ok=True)
 
 

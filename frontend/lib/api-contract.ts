@@ -19,6 +19,23 @@ export type Inquiry = {
   status: "답변 대기" | "답변 완료";
 };
 
+export type AdminMail = {
+  id: string;
+  subject: string;
+  reply_to: string;
+  received_at: string;
+  status: string;
+};
+
+export type AdminMailList = { mails: AdminMail[] };
+
+export type AdminSendMail = {
+  to: string;
+  subject: string;
+  message: string;
+  request_id: string;
+};
+
 export type InquiryOverview = {
   inquiries: Inquiry[];
   total_count: number;
@@ -119,6 +136,7 @@ type ApiRequests = {
   "/logout": Record<string, never>;
   "/chat": { question: string };
   "/contact-mail": ContactMail;
+  "/send-email": AdminSendMail;
   "/titanic/predict": TitanicPassenger;
   "/feature/upload": { files: FeatureUploadFile[] };
   "/seoul/allocation": AllocationSettingsRequest;
@@ -131,8 +149,10 @@ export type ApiResponses = {
   "/session": SessionUser | null;
   "/admin/inquiries": Inquiry[];
   "/admin/inquiries/overview": InquiryOverview;
+  "/admin/mails": AdminMailList;
   "/chat": { answer: string };
   "/contact-mail": SuccessResponse;
+  "/send-email": SuccessResponse;
   "/titanic": TitanicSummary;
   "/titanic/model-scores": TitanicModelScores;
   "/titanic/features": TitanicFeature[];
@@ -224,11 +244,17 @@ export const responseValidators: { [Path in ApiPath]: (value: unknown) => value 
   "/me": isSessionUser,
   "/session": (value): value is SessionUser | null => value === null || isSessionUser(value),
   "/admin/inquiries": isInquiryList,
+  "/admin/mails": (value): value is AdminMailList =>
+    isRecord(value) && Array.isArray(value.mails) && value.mails.every((mail: unknown) =>
+      isRecord(mail) && typeof mail.id === "string" && typeof mail.subject === "string" &&
+      typeof mail.reply_to === "string" && typeof mail.received_at === "string" && typeof mail.status === "string",
+    ),
   "/admin/inquiries/overview": (value): value is InquiryOverview =>
     isRecord(value) && isInquiryList(value.inquiries) &&
     typeof value.total_count === "number" && typeof value.waiting_count === "number",
   "/chat": (value): value is ApiResponses["/chat"] => isRecord(value) && typeof value.answer === "string",
   "/contact-mail": isSuccessResponse,
+  "/send-email": isSuccessResponse,
   "/titanic": (value): value is TitanicSummary =>
     isRecord(value) && Array.isArray(value.steps) && value.steps.every((step) => typeof step === "string") &&
     typeof value.train_count === "number" && typeof value.test_count === "number" &&
