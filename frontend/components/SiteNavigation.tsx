@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useRouter, useSelectedLayoutSegment } from "next/navigation";
 import { useLayoutEffect, useState, useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
 import { LayoutDashboard, LogIn, LogOut, Menu, Moon, Sun } from "lucide-react";
 import { SiteLauncher } from "./SiteLauncher";
+import { SiteLogo } from "./SiteLogo";
 import { useSiteStore } from "./SiteProvider";
 import { SiteShortcuts } from "./SiteShortcuts";
 import { Button } from "./ui/button";
@@ -40,12 +42,19 @@ export function SiteNavigation() {
   const themeLabel = isDark ? "라이트 모드로 전환" : "다크 모드로 전환";
 
   useLayoutEffect(() => {
-    document.documentElement.classList.toggle("dark", isDark);
-  }, [isDark]);
+    // 하이드레이션 중 isDark는 서버 값(다크)이므로, 저장된 값을 직접 읽어 라이트 화면이 다크로 되돌아가지 않게 한다.
+    document.documentElement.classList.toggle("dark", selectedDarkMode ?? readStoredDarkMode());
+  }, [isDark, selectedDarkMode]);
 
   function toggleTheme() {
     const nextIsDark = !isDark;
-    setSelectedDarkMode(nextIsDark);
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (document.startViewTransition && !reduceMotion) {
+      // 바뀐 테마를 동기로 그려야 새 화면으로 0.5초 동안 교차 페이드된다.
+      document.startViewTransition(() => flushSync(() => setSelectedDarkMode(nextIsDark)));
+    } else {
+      setSelectedDarkMode(nextIsDark);
+    }
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, nextIsDark ? "dark" : "light");
     } catch {
@@ -61,7 +70,7 @@ export function SiteNavigation() {
     <header className="sticky top-0 z-40 bg-background">
       <nav
         aria-label="주 내비게이션"
-        className="relative mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2 pt-5 pr-17 pb-3 pl-6"
+        className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-6 pt-5 pb-3"
       >
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <div className="flex items-center gap-2.5">
@@ -110,33 +119,29 @@ export function SiteNavigation() {
               href="/"
               aria-label="Sinbi 홈"
               aria-current={segment === null ? "page" : undefined}
-              className="rounded-sm text-2xl font-bold tracking-tight focus-visible:ring-2 focus-visible:ring-ring"
+              className="rounded-sm focus-visible:ring-2 focus-visible:ring-ring"
             >
-              Sinbi
+              <SiteLogo />
             </Link>
           </div>
         </div>
 
         <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-3">
-          <Button asChild variant="outline">
-            <Link href="/#conversation">대화기록</Link>
-          </Button>
           {userEmail && (
             <span className="hidden max-w-48 truncate text-sm text-muted-foreground sm:inline">{userEmail}</span>
           )}
           <SiteLauncher />
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            aria-label={themeLabel}
+            title={themeLabel}
+            onClick={toggleTheme}
+          >
+            {isDark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+          </Button>
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          className="absolute top-5 right-6"
-          aria-label={themeLabel}
-          title={themeLabel}
-          onClick={toggleTheme}
-        >
-          {isDark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
-        </Button>
       </nav>
     </header>
   );

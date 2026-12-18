@@ -15,7 +15,7 @@ export default function config(phase) {
       async redirects() {
         return [
           { source: "/titanic.html", destination: "/titanic", permanent: true },
-          { source: "/sinbisaju.html", destination: "/sinbisaju", permanent: true },
+          { source: "/sinbisaju.html", destination: "/persona/saju", permanent: true },
         ];
       },
       async rewrites() {

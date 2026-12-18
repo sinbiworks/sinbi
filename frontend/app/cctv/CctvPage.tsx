@@ -25,6 +25,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import cctvHero from "@/assets/cctv-hero.webp";
 import { Button } from "@/components/ui/button";
 import type { AllocationOptimizationResponse } from "@/lib/api-contract";
 import { AllocationSettings } from "./AllocationSettings";
@@ -170,7 +171,7 @@ const DATA_PROFILES: DataProfile[] = [
 
 function DataExploration() {
   return (
-    <div className="grid gap-8">
+    <div className="grid grid-cols-1 gap-8">
       <div>
         <h3 className="text-lg font-bold">최종 프로젝트 데이터 분석 구조</h3>
         <figure aria-label="데이터 분석 흐름도" className="mt-3 rounded-2xl border p-4 text-center">
@@ -302,7 +303,7 @@ function KeyValueTable({ headers, rows }: { headers: [string, string]; rows: str
 
 function GeocodingPractice() {
   return (
-    <div className="grid gap-8">
+    <div className="grid grid-cols-1 gap-8">
       <div>
         <p className="text-sm text-muted-foreground">
           경찰서별 범죄 자료에 경찰서 이름만 있다면 먼저 주소를 찾고 자치구를 확인합니다. 주소를 위도와 경도로 바꾸는 과정을{" "}
@@ -396,7 +397,7 @@ const COMPARISON_METRICS = [
 
 function DataDiagnosis() {
   return (
-    <div className="grid gap-8">
+    <div className="grid grid-cols-1 gap-8">
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {DIAGNOSIS_SUMMARY.map(([term, value]) => (
           <div key={term} className="rounded-2xl border p-3">
@@ -572,7 +573,7 @@ function ChartTabs({ tabs, label }: { tabs: ChartTab[]; label: string }) {
 
 function DistrictComparison() {
   return (
-    <div className="grid gap-8">
+    <div className="grid grid-cols-1 gap-8">
       <div>
         <h3 className="text-lg font-bold">1. 산점도로 상관관계 읽기</h3>
         <p className="mt-2 text-sm text-muted-foreground">
@@ -796,7 +797,7 @@ const BUILDER_REQUESTS = [
 
 function DesignPatterns() {
   return (
-    <div className="grid gap-8">
+    <div className="grid grid-cols-1 gap-8">
       <div className="overflow-x-auto rounded-2xl border">
         <table className="w-full text-left text-sm">
           <thead className="bg-muted">
@@ -842,7 +843,7 @@ function DesignPatterns() {
         </ol>
       </section>
 
-      <section aria-labelledby="cctv-builder-title" className="grid gap-3 text-sm">
+      <section aria-labelledby="cctv-builder-title" className="grid grid-cols-1 gap-3 text-sm">
         <h3 id="cctv-builder-title" className="text-lg font-bold">Builder 패턴 적용 예시</h3>
         <p className="text-muted-foreground">이번 실습의 핵심은 Builder입니다. 사용자의 질문을 프로그램이 계산할 수 있는 조건으로 변환합니다.</p>
         <figure className="rounded-xl bg-muted p-4">
@@ -1036,7 +1037,7 @@ function AllocationSimulation() {
 
 function DataCollection() {
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-1 gap-4">
       <ul className="grid gap-4 md:grid-cols-3">
         {DATA_SOURCES.map(({ icon: Icon, category, title, description, tags, href }) => (
           <li key={title} className="flex flex-col overflow-hidden rounded-2xl border bg-card">
@@ -1111,8 +1112,18 @@ export function CctvPage() {
   const [activeStep, setActiveStep] = useState("01");
 
   return (
-    <main aria-labelledby="cctv-title" className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-6 pt-3 pb-8">
-      <div className="flex justify-end">
+    <main aria-labelledby="cctv-title" className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-3 pt-4 pb-8 sm:px-6">
+      <Image
+        src={cctvHero}
+        alt="서울 지도에 만년필로 자치구를 가리키는 신비와 마스코트, 위쪽의 CCTV 카메라"
+        sizes="(min-width: 1152px) 1104px, 100vw"
+        placeholder="blur"
+        fetchPriority="high"
+        loading="eager"
+        className="block aspect-video w-full rounded-2xl object-cover object-[center_30%] sm:aspect-[5/2]"
+      />
+
+      <div className="mt-3 flex justify-end">
         <Button
           type="button"
           aria-expanded={tocOpen}

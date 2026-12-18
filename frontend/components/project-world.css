@@ -1,0 +1,33 @@
+/* 프로젝트 페이지와 각 프로젝트 화면이 함께 쓰는 하늘·천문대 배경 */
+.projects-world {
+  --world-base: #cfe3f8;
+  --world-overlay: linear-gradient(180deg, rgb(20 60 130 / 18%) 0%, rgb(255 255 255 / 0%) 45%, var(--world-base) 100%);
+  --world-desktop: url("/projects/light/world-desktop.webp");
+  --world-mobile: url("/projects/light/world-mobile.webp");
+  position: relative;
+  flex: 1;
+  overflow: clip;
+  background: var(--world-base);
+}
+
+.dark .projects-world {
+  --world-base: #27235a;
+  --world-overlay: linear-gradient(180deg, rgb(16 18 56 / 35%) 0%, rgb(24 22 70 / 25%) 50%, var(--world-base) 100%);
+  --world-desktop: url("/projects/dark/world-desktop.webp");
+  --world-mobile: url("/projects/dark/world-mobile.webp");
+}
+
+/* 첫 화면 크기의 배경 레이어: 본문 길이에 맞춰 늘리지 않는다. */
+.projects-world-bg {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 100svh;
+  background: var(--world-overlay), var(--world-desktop) center top / cover no-repeat;
+  pointer-events: none;
+}
+
+@media (orientation: portrait) {
+  .projects-world-bg {
+    background: var(--world-overlay), var(--world-mobile) center top / cover no-repeat;
+  }
+}

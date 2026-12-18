@@ -6,6 +6,7 @@ import threadsIcon from "../assets/social/threads.svg";
 import xIcon from "../assets/social/x.svg";
 import youtubeIcon from "../assets/social/youtube.svg";
 import { ContactMailDialog } from "./ContactMailDialog";
+import { SiteLogo } from "./SiteLogo";
 import { Button } from "./ui/button";
 
 const FOOTER_BUTTON_CLASS = "size-10 rounded-full sm:size-11";
@@ -21,7 +22,10 @@ export function SiteFooter() {
   return (
     <footer className="border-t bg-muted/35">
       <div className="mx-auto flex max-w-6xl flex-col items-center gap-4 px-6 py-6 sm:flex-row sm:justify-between">
-        <span className="text-lg font-semibold tracking-tight">Sinbi</span>
+        <div className="flex flex-col items-center gap-3 sm:items-start">
+          <SiteLogo size="footer" />
+          <p className="text-xs text-muted-foreground">© SinbiWorks</p>
+        </div>
         <nav aria-label="Sinbi SNS 및 연락처">
           <ul className="flex flex-wrap justify-center gap-1.5 sm:gap-2">
             {SOCIAL_LINKS.map(({ label, href, icon }) => (

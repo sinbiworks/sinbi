@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { Menu, Ship, X } from "lucide-react";
-import titanicHero from "@/assets/titanic-hero.jpg";
+import titanicHero from "@/assets/titanic-hero.webp";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
@@ -117,15 +117,15 @@ export function TitanicPage() {
   );
 
   return (
-    <main aria-labelledby="titanic-title" className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-6 pt-3 pb-8">
+    <main aria-labelledby="titanic-title" className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-3 pt-4 pb-8 sm:px-6">
       <Image
         src={titanicHero}
-        alt="밤바다에서 기울어진 타이타닉호와 주변 구명정을 그린 그림"
-        width={590}
-        height={382}
+        alt="쌍안경으로 바다 위 타이타닉호를 바라보는 신비와 구명튜브를 든 마스코트"
+        sizes="(min-width: 1152px) 1104px, 100vw"
+        placeholder="blur"
         fetchPriority="high"
         loading="eager"
-        className="block h-48 w-full rounded-2xl object-cover sm:h-64"
+        className="block aspect-video w-full rounded-2xl object-cover object-[center_30%] sm:aspect-[5/2]"
       />
 
       <div className="mt-3 flex justify-end">

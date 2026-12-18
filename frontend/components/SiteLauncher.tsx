@@ -1,12 +1,8 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Cctv, LayoutDashboard, LayoutGrid, LockKeyhole, LogOut, SlidersHorizontal } from "lucide-react";
-import sinbisajuIcon from "../assets/sinbisaju.png";
-import titanicIcon from "../assets/titanic.png";
-import { useSiteStore } from "./SiteProvider";
+import type { LucideIcon } from "lucide-react";
+import { Cctv, LayoutGrid, Sparkles, Table2, Telescope } from "lucide-react";
 import { Button } from "./ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
 
@@ -14,17 +10,15 @@ const TILE_CLASS =
   "flex cursor-pointer flex-col items-center gap-2 rounded-xl px-2 py-3 text-sm outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground";
 const ICON_FRAME_CLASS = "grid size-11 place-items-center rounded-full bg-muted";
 
+// 로그인·로그아웃·관리실은 햄버거 메뉴에만 두고, 런처는 사이트 화면 바로가기만 둔다.
+const LAUNCHER_LINKS: { href: string; label: string; icon: LucideIcon }[] = [
+  { href: "/projects", label: "프로젝트", icon: Telescope },
+  { href: "/persona", label: "페르소나", icon: Sparkles },
+  { href: "/feature-work", label: "피처작업", icon: Table2 },
+  { href: "/cctv", label: "CCTV", icon: Cctv },
+];
+
 export function SiteLauncher() {
-  const router = useRouter();
-  const userEmail = useSiteStore((state) => state.userEmail);
-  const isAdmin = useSiteStore((state) => state.isAdmin);
-  const loggingOut = useSiteStore((state) => state.loggingOut);
-  const logout = useSiteStore((state) => state.logout);
-
-  async function handleLogout() {
-    if (await logout()) router.replace("/");
-  }
-
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -43,69 +37,18 @@ export function SiteLauncher() {
         align="end"
         sideOffset={8}
         collisionPadding={12}
-        className="z-50 grid w-80 max-w-[calc(100vw-1.5rem)] grid-cols-3 gap-1 rounded-2xl border bg-popover p-3 text-popover-foreground shadow-lg"
+        className="z-50 grid w-60 max-w-[calc(100vw-1.5rem)] grid-cols-2 gap-1 rounded-2xl border bg-popover p-3 text-popover-foreground shadow-lg"
       >
-        {userEmail ? (
-          <>
-            <DropdownMenuItem className={TILE_CLASS} onSelect={() => void handleLogout()} disabled={loggingOut}>
+        {LAUNCHER_LINKS.map(({ href, label, icon: Icon }) => (
+          <DropdownMenuItem key={href} asChild className={TILE_CLASS}>
+            <Link href={href}>
               <span className={ICON_FRAME_CLASS}>
-                <LogOut className="size-6" aria-hidden="true" />
+                <Icon className="size-6" aria-hidden="true" />
               </span>
-              {loggingOut ? "로그아웃 중…" : "로그아웃"}
-            </DropdownMenuItem>
-            {isAdmin && (
-              <DropdownMenuItem asChild className={TILE_CLASS}>
-                <Link href="/admin">
-                  <span className={ICON_FRAME_CLASS}>
-                    <LayoutDashboard className="size-6" aria-hidden="true" />
-                  </span>
-                  관리실
-                </Link>
-              </DropdownMenuItem>
-            )}
-          </>
-        ) : (
-          <DropdownMenuItem asChild className={TILE_CLASS}>
-            <Link href="/login">
-              <span className={ICON_FRAME_CLASS}>
-                <LockKeyhole className="size-6" aria-hidden="true" />
-              </span>
-              로그인
+              {label}
             </Link>
           </DropdownMenuItem>
-        )}
-        <DropdownMenuItem asChild className={TILE_CLASS}>
-          <Link href="/feature-work">
-            <span className={ICON_FRAME_CLASS}>
-              <SlidersHorizontal className="size-6" aria-hidden="true" />
-            </span>
-            피처작업
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild className={TILE_CLASS}>
-          <Link href="/titanic">
-            <span className={ICON_FRAME_CLASS}>
-              <Image src={titanicIcon} alt="" width={36} height={36} className="size-9 dark:invert" />
-            </span>
-            타이타닉
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild className={TILE_CLASS}>
-          <Link href="/cctv">
-            <span className={ICON_FRAME_CLASS}>
-              <Cctv className="size-6" aria-hidden="true" />
-            </span>
-            CCTV
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild className={TILE_CLASS}>
-          <Link href="/sinbisaju">
-            <span className={ICON_FRAME_CLASS}>
-              <Image src={sinbisajuIcon} alt="" width={36} height={36} className="size-9" />
-            </span>
-            신비사주
-          </Link>
-        </DropdownMenuItem>
+        ))}
       </DropdownMenuContent>
     </DropdownMenu>
   );

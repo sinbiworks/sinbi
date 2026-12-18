@@ -1,0 +1,115 @@
+/* 메인 페이지 연출: 기본 배경, 포털 뒤쪽 빛, 별빛 입자, 포털 확대 전환 */
+.home {
+  --home-bg: #fafafc;
+  --home-glow: rgb(167 150 255 / 38%);
+  --home-star-a: #7c6fe0;
+  --home-star-b: #d4a23a;
+  --home-veil: #cfe3f8; /* 프로젝트 페이지 라이트 배경색 */
+  background: var(--home-bg);
+}
+
+.dark .home {
+  --home-bg: #0a0a0a;
+  --home-glow: rgb(76 64 170 / 45%);
+  --home-star-a: #f5c542;
+  --home-star-b: #ffffff;
+  --home-veil: #27235a; /* 프로젝트 페이지 다크 배경색 */
+}
+
+/* 별빛 입자: 바깥 요소는 포털 호버 반응, 안쪽 svg는 반짝임을 맡는다. */
+.home-star {
+  position: absolute;
+  width: var(--size);
+  height: var(--size);
+  opacity: 0.65;
+  transition:
+    opacity 0.5s ease,
+    transform 0.5s ease,
+    filter 0.5s ease;
+}
+
+.home-star[data-tone="a"] {
+  color: var(--home-star-a);
+}
+
+.home-star[data-tone="b"] {
+  color: var(--home-star-b);
+}
+
+.home-star svg {
+  width: 100%;
+  height: 100%;
+  opacity: 0.7;
+}
+
+@keyframes home-twinkle {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.6) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1) rotate(20deg);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .home-star svg {
+    opacity: 0;
+    animation: home-twinkle var(--duration) ease-in-out var(--delay) infinite;
+  }
+}
+
+/* 포털 뒤쪽 빛 */
+.home-portal-glow {
+  position: absolute;
+  inset: -12%;
+  border-radius: 9999px;
+  background: radial-gradient(closest-side, var(--home-glow), transparent);
+  opacity: 0.75;
+  pointer-events: none;
+  transition:
+    opacity 0.5s ease,
+    transform 0.5s ease;
+}
+
+/* 마우스를 포털에 올리면 빛이 밝아지고 별빛이 반응한다. */
+.home-hero:has(.home-portal-link:hover) .home-portal-glow,
+.home-hero:has(.home-portal-link:focus-visible) .home-portal-glow {
+  opacity: 1;
+  transform: scale(1.08);
+}
+
+.home-hero:has(.home-portal-link:hover) .home-star,
+.home-hero:has(.home-portal-link:focus-visible) .home-star {
+  opacity: 1;
+  transform: scale(1.35);
+  filter: drop-shadow(0 0 6px currentColor);
+}
+
+/* 포털을 누르면 문 안쪽(아치 가운데)으로 확대된다. */
+.home-portal-link {
+  transform-origin: 42% 50%;
+  transition: transform 0.3s ease;
+}
+
+.home-portal-link[data-entering] {
+  transform: scale(3);
+  transition: transform 0.7s cubic-bezier(0.55, 0, 0.75, 0.3);
+}
+
+/* 확대와 함께 화면이 프로젝트 페이지의 하늘색으로 덮인다. */
+.home-portal-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: var(--home-veil);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.45s ease-in 0.25s;
+}
+
+.home-portal-veil[data-entering] {
+  opacity: 1;
+}
