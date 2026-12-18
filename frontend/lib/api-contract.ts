@@ -6,6 +6,7 @@ export type ContactAttachment = { filename: string; content: string };
 
 type ContactMail = {
   reply_to: string;
+  subject: string;
   message: string;
   request_id: string;
   attachments: ContactAttachment[];

@@ -114,6 +114,9 @@ CONTACT_ATTACHMENT_EXTENSIONS = {
     ".avif", ".bmp", ".gif", ".heic", ".heif", ".jpeg", ".jpg", ".png",
     ".tif", ".tiff", ".webp", ".pdf", ".txt", ".doc", ".docx", ".hwp", ".hwpx",
 }
+CONTACT_TO_EMAIL = "hello@sinbiworks.com"
+# Resend에서 인증한 sinbiworks.com 도메인 주소로 보낸다. CONTACT_FROM_EMAIL로 바꿀 수 있다.
+CONTACT_FROM_DEFAULT = "Sinbi <noreply@sinbiworks.com>"
 CONTACT_SEND_ERROR = "메일을 발송하지 못했습니다. 잠시 후 다시 시도하거나 메일 앱을 이용해 주세요."
 
 
@@ -124,6 +127,7 @@ class ContactAttachment(BaseModel):
 
 class ContactMail(BaseModel):
     reply_to: EmailStr
+    subject: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=150, pattern=r"^[^\x00-\x1f\x7f]+$")]
     message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
     request_id: UUID4
     attachments: list[ContactAttachment] = Field(default_factory=list)
@@ -149,32 +153,40 @@ async def send_contact_mail(data: ContactMail) -> SuccessResponse:
         if total_bytes > CONTACT_ATTACHMENT_LIMIT:
             raise HTTPException(413, "첨부파일의 총 용량은 3MB까지입니다.")
 
-    url = os.getenv("SUPABASE_URL")
-    key = os.getenv("CONTACT_MAIL_KEY")
-    if not url or not key:
+    api_key = os.getenv("RESEND_API_KEY")
+    if not api_key:
         raise HTTPException(503, "직접 발송 설정이 필요합니다. 메일 앱을 이용해 주세요.")
 
     try:
         async with httpx.AsyncClient(timeout=12) as client:
             result = await client.post(
-                f"{url.rstrip('/')}/functions/v1/contact-mail",
-                headers={"x-contact-mail-key": key},
-                json=data.model_dump(mode="json"),
+                "https://api.resend.com/emails",
+                headers={
+                    "Authorization": f"Bearer {api_key}",
+                    "Idempotency-Key": f"contact-mail/{data.request_id}",
+                },
+                json={
+                    "from": os.getenv("CONTACT_FROM_EMAIL") or CONTACT_FROM_DEFAULT,
+                    "to": [CONTACT_TO_EMAIL],
+                    "reply_to": data.reply_to,
+                    "subject": f"[Sinbi] {data.subject}",
+                    "text": data.message,
+                    "attachments": [attachment.model_dump() for attachment in data.attachments],
+                },
             )
     except httpx.RequestError as error:
         raise HTTPException(502, CONTACT_SEND_ERROR) from error
 
     if result.status_code == 429:
         raise HTTPException(429, "발송 요청이 많습니다. 잠시 후 다시 시도해 주세요.")
-    if result.status_code == 503:
-        raise HTTPException(503, "직접 발송 설정이 필요합니다. 메일 앱을 이용해 주세요.")
     if not result.is_success:
+        print(f"[contact-mail] Resend {result.status_code}: {result.text[:300]}")
         raise HTTPException(502, CONTACT_SEND_ERROR)
     try:
         payload = result.json()
     except ValueError as error:
         raise HTTPException(502, CONTACT_SEND_ERROR) from error
-    if not isinstance(payload, dict) or payload.keys() != {"ok"} or payload["ok"] is not True:
+    if not isinstance(payload, dict) or not isinstance(payload.get("id"), str):
         raise HTTPException(502, CONTACT_SEND_ERROR)
     return SuccessResponse(ok=True)
 

@@ -10,7 +10,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, Dia
 import { Input } from "./ui/input";
 import { Textarea } from "./ui/textarea";
 
-const CONTACT_EMAIL = "worksinbi@gmail.com";
+const CONTACT_EMAIL = "hello@sinbiworks.com";
 const ATTACHMENT_TYPES = [
   ".avif", ".bmp", ".gif", ".heic", ".heif", ".jpeg", ".jpg", ".png",
   ".tif", ".tiff", ".webp", ".pdf", ".txt", ".doc", ".docx", ".hwp", ".hwpx",
@@ -36,6 +36,7 @@ function encodeAttachment(file: File) {
 export function ContactMailDialog({ children }: { children: ReactNode }) {
   const [copyMessage, setCopyMessage] = useState("");
   const [replyTo, setReplyTo] = useState("");
+  const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
   const [attachments, setAttachments] = useState<File[]>([]);
   const [sending, setSending] = useState(false);
@@ -82,6 +83,10 @@ export function ContactMailDialog({ children }: { children: ReactNode }) {
     event.preventDefault();
     if (sending) return;
     setSent(false);
+    if (!subject.trim()) {
+      setError("메일 제목을 입력해 주세요.");
+      return;
+    }
     if (!message.trim()) {
       setError("메일 내용을 입력해 주세요.");
       return;
@@ -93,11 +98,13 @@ export function ContactMailDialog({ children }: { children: ReactNode }) {
       requestId.current ??= crypto.randomUUID();
       await api("/contact-mail", {
         reply_to: replyTo,
+        subject,
         message,
         request_id: requestId.current,
         attachments: await Promise.all(attachments.map(encodeAttachment)),
       });
       setReplyTo("");
+      setSubject("");
       setMessage("");
       setAttachments([]);
       requestId.current = null;
@@ -167,6 +174,21 @@ export function ContactMailDialog({ children }: { children: ReactNode }) {
                 onChange={(event) => {
                   editDraft();
                   setReplyTo(event.currentTarget.value);
+                }}
+              />
+            </label>
+            <label className="grid gap-1.5 text-sm font-medium">
+              제목
+              <Input
+                name="subject"
+                maxLength={150}
+                placeholder="메일 제목을 입력해 주세요."
+                required
+                className={FIELD_CLASS}
+                value={subject}
+                onChange={(event) => {
+                  editDraft();
+                  setSubject(event.currentTarget.value);
                 }}
               />
             </label>
