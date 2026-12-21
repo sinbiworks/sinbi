@@ -7,24 +7,24 @@ from fastapi.middleware.cors import CORSMiddleware
 
 if __package__:
     from . import site_service
-    from .seoul.controller.cctv_controller import router as cctv_router
-    from .seoul.controller.seoul_controller import router as seoul_router
-    from .launcher.feature.controller.feature_controller import router as feature_router
-    from .launcher.login.controller.login_controller import google_router
-    from .launcher.login.service.login_service import LoginService
-    from .titanic.controller.titanic_controller import router as titanic_router
-    from .auth.controller.auth_controller import router as auth_router
-    from .admin.controller.admin_controller import router as admin_router
+    from .spokes.seoul.adapter.controller.cctv_controller import router as cctv_router
+    from .spokes.seoul.adapter.controller.seoul_controller import router as seoul_router
+    from .spokes.launcher.feature.controller.feature_controller import router as feature_router
+    from .spokes.launcher.login.controller.login_controller import google_router
+    from .spokes.launcher.login.service.login_service import LoginService
+    from .spokes.titanic.adapter.inbound.api.v1.router.titanic_router import router as titanic_router
+    from .shared.auth.controller.auth_controller import router as auth_router
+    from .spokes.admin.controller.admin_controller import router as admin_router
 else:
     import site_service
-    from seoul.controller.cctv_controller import router as cctv_router
-    from seoul.controller.seoul_controller import router as seoul_router
-    from launcher.feature.controller.feature_controller import router as feature_router
-    from launcher.login.controller.login_controller import google_router
-    from launcher.login.service.login_service import LoginService
-    from titanic.controller.titanic_controller import router as titanic_router
-    from auth.controller.auth_controller import router as auth_router
-    from admin.controller.admin_controller import router as admin_router
+    from spokes.seoul.adapter.controller.cctv_controller import router as cctv_router
+    from spokes.seoul.adapter.controller.seoul_controller import router as seoul_router
+    from spokes.launcher.feature.controller.feature_controller import router as feature_router
+    from spokes.launcher.login.controller.login_controller import google_router
+    from spokes.launcher.login.service.login_service import LoginService
+    from spokes.titanic.adapter.inbound.api.v1.router.titanic_router import router as titanic_router
+    from shared.auth.controller.auth_controller import router as auth_router
+    from spokes.admin.controller.admin_controller import router as admin_router
 
 
 # 로컬 실행은 main:app, Vercel 진입점은 backend.main:app을 가져옵니다.
