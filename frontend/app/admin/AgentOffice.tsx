@@ -42,8 +42,8 @@ const INITIAL_AGENTS: OfficeAgent[] = [
     x: 1653, y: 696, size: 148, status: "working", screen: "mail",
   },
   {
-    id: "saju", name: "달", title: "사주 관리자", role: "사주 등 Persona 페이지 관리",
-    room: "2층 디자인실", seat: "D2", image: "/admin/hq/moon.webp", color: "#d1b3ff",
+    id: "saju", name: "명운", title: "사주 관리자", role: "사주 등 Persona 페이지 관리",
+    room: "2층 디자인실", seat: "D2", image: "/admin/hq/sinbi-saju.webp", color: "#8fd3b6",
     x: 1520, y: 366, size: 140, status: "working", screen: "persona",
   },
 ];
@@ -63,7 +63,7 @@ export function AgentOffice({ onOpenAgent }: { onOpenAgent: (screen: AgentScreen
   const [agents, setAgents] = useState<OfficeAgent[]>(INITIAL_AGENTS);
   const [selectedId, setSelectedId] = useState<string>(INITIAL_AGENTS[0]?.id ?? "");
   const [logs, setLogs] = useState<string[]>([
-    "사주 관리자(달)가 2층 디자인실 D2에 출근했습니다.",
+    "사주 관리자(명운)가 2층 디자인실 D2에 출근했습니다.",
     "메일 관리자(천왕성)가 1층 검수실 Q3에 출근했습니다.",
   ]);
   const selected = agents.find((agent) => agent.id === selectedId) ?? null;
@@ -83,7 +83,7 @@ export function AgentOffice({ onOpenAgent }: { onOpenAgent: (screen: AgentScreen
 
       <div className="overflow-x-auto rounded-2xl border border-[#383957] shadow-[0_12px_40px_rgb(5_6_20/60%)]">
         <div
-          className="@container relative aspect-[2/1] min-w-[930px] bg-[url('/admin/hq/office.webp')] bg-[length:100%_100%]"
+          className="@container relative aspect-[2/1] min-w-[930px] bg-[url('/admin/hq/office-calm.webp')] bg-[length:100%_100%]"
           role="group"
           aria-label="신비 은하 본사"
         >

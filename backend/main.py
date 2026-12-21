@@ -13,6 +13,8 @@ if __package__:
     from .launcher.login.controller.login_controller import google_router
     from .launcher.login.service.login_service import LoginService
     from .titanic.controller.titanic_controller import router as titanic_router
+    from .auth.controller.auth_controller import router as auth_router
+    from .admin.controller.admin_controller import router as admin_router
 else:
     import site_service
     from seoul.controller.cctv_controller import router as cctv_router
@@ -21,6 +23,8 @@ else:
     from launcher.login.controller.login_controller import google_router
     from launcher.login.service.login_service import LoginService
     from titanic.controller.titanic_controller import router as titanic_router
+    from auth.controller.auth_controller import router as auth_router
+    from admin.controller.admin_controller import router as admin_router
 
 
 # 로컬 실행은 main:app, Vercel 진입점은 backend.main:app을 가져옵니다.
@@ -162,5 +166,7 @@ router.include_router(feature_router)
 router.include_router(cctv_router)
 router.include_router(seoul_router)
 router.include_router(google_router)
+router.include_router(auth_router)
+router.include_router(admin_router)
 app.include_router(router)
 app.include_router(router, prefix="/api")
