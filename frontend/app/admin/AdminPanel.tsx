@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { api, ApiError } from "@/lib/api";
 import type { Inquiry, InquiryOverview } from "@/lib/api-contract";
 import { useSiteStore } from "@/components/SiteProvider";
@@ -21,6 +23,11 @@ const NAV_ITEMS: { id: AdminTab; label: string }[] = [
 ];
 
 export function AdminPanel() {
+  return <AdminGate>{(userEmail) => <AdminContent key={userEmail} userEmail={userEmail} />}</AdminGate>;
+}
+
+// 로그인·관리자 권한을 확인한 뒤에만 관리자 화면을 보여준다.
+export function AdminGate({ children }: { children: (userEmail: string) => ReactNode }) {
   const userEmail = useSiteStore((state) => state.userEmail);
   const isAdmin = useSiteStore((state) => state.isAdmin);
   const checkingSession = useSiteStore((state) => state.checkingSession);
@@ -44,10 +51,11 @@ export function AdminPanel() {
       </main>
     );
   }
-  return <AdminContent key={userEmail} userEmail={userEmail} />;
+  return children(userEmail);
 }
 
 function AdminContent({ userEmail }: { userEmail: string }) {
+  const router = useRouter();
   const setSession = useSiteStore((state) => state.setSession);
   const [tab, setTab] = useState<AdminTab>("agents");
   const [overview, setOverview] = useState<InquiryOverview | null>(null);
@@ -76,10 +84,10 @@ function AdminContent({ userEmail }: { userEmail: string }) {
     NAV_ITEMS.find((item) => item.id === tab)?.label ?? "에이전트 사무실";
 
   return (
-    <div className="flex w-full flex-1 flex-col bg-background text-foreground md:flex-row">
-      <aside className="flex shrink-0 flex-col border-b border-foreground/40 p-4 md:w-56 md:border-r md:border-b-0 md:p-5">
-        <div className="border border-foreground/40 bg-muted/60 px-3 py-2.5 text-center text-sm font-semibold">
-          신비 관리실
+    <div className="dark flex w-full flex-1 flex-col bg-[#0c0d21] text-foreground md:flex-row">
+      <aside className="flex shrink-0 flex-col border-b border-[#383957] bg-[#11132b] p-4 md:w-56 md:border-r md:border-b-0 md:p-5">
+        <div className="rounded-xl border border-[#383957] bg-[#181a33] px-3 py-2.5 text-center text-sm font-semibold">
+          <span className="text-[#ffdf93]">✦ Sinbi</span> 관리실
         </div>
         <nav aria-label="관리자 메뉴" className="mt-3 flex gap-1 md:mt-6 md:flex-col">
           {NAV_ITEMS.map((item) => {
@@ -89,10 +97,10 @@ function AdminContent({ userEmail }: { userEmail: string }) {
                 key={item.id}
                 type="button"
                 onClick={() => setTab(item.id)}
-                className={`flex-1 px-3 py-2 text-center text-sm whitespace-nowrap transition-colors md:w-full md:flex-none md:text-left ${
+                className={`flex-1 rounded-xl border px-3 py-2 text-center text-sm whitespace-nowrap transition-colors md:w-full md:flex-none md:text-left ${
                   active
-                    ? "bg-accent font-semibold text-accent-foreground"
-                    : "text-foreground/80 hover:bg-muted/60"
+                    ? "border-[#ffdf93] bg-[#343455] font-semibold text-[#ffdf93]"
+                    : "border-transparent text-[#bfc2dd] hover:bg-[#292d4e]"
                 }`}
               >
                 {item.label}
@@ -145,7 +153,9 @@ function AdminContent({ userEmail }: { userEmail: string }) {
           </section>
         )}
 
-        {tab === "agents" && <AgentOffice onOpenAgent={(screen) => setTab(screen)} />}
+        {tab === "agents" && <AgentOffice
+            onOpenAgent={(screen) => (screen === "persona" ? router.push("/admin/persona") : setTab(screen))}
+          />}
 
         {tab === "mail" && <MailManager onBack={() => setTab("agents")} />}
 

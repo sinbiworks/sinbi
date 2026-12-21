@@ -1,5 +1,6 @@
 from base64 import b64decode
 from datetime import datetime, timedelta, timezone
+import hmac
 import os
 from pathlib import Path
 import re
@@ -193,57 +194,68 @@ async def send_contact_mail(data: ContactMail) -> SuccessResponse:
 
 
 KST = timezone(timedelta(hours=9))
-MAIL_STATUS_LABELS = {
-    "delivered": "전달됨", "sent": "발송됨", "queued": "대기 중", "scheduled": "예약됨",
-    "bounced": "반송됨", "complained": "스팸 신고", "delivery_delayed": "지연",
-    "opened": "열람", "clicked": "링크 클릭", "failed": "실패", "canceled": "취소",
-}
-
-
 class AdminMail(BaseModel):
     id: str
     subject: str
-    reply_to: str
+    from_email: str
     received_at: str
-    status: str
 
 
 class AdminMailList(BaseModel):
     mails: list[AdminMail]
 
 
-async def list_contact_mails() -> AdminMailList:
-    """Resend 발송 기록에서 사이트 메일 창으로 받은 메일만 골라 최근 순으로 돌려준다."""
-    api_key = os.getenv("RESEND_API_KEY")
-    if not api_key:
-        raise HTTPException(503, "RESEND_API_KEY 설정이 필요합니다.")
+class InboundMail(BaseModel):
+    subject: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] = ""
+    from_email: EmailStr
+
+
+def require_inbound_secret(secret: str | None) -> None:
+    """Cloudflare Email Worker가 보낸 요청인지 공유 비밀값으로 확인한다."""
+    expected = os.getenv("INBOUND_MAIL_SECRET")
+    if not expected:
+        raise HTTPException(503, "INBOUND_MAIL_SECRET 설정이 필요합니다.")
+    if not secret or not hmac.compare_digest(secret, expected):
+        raise HTTPException(401, "허용되지 않은 요청입니다.")
+
+
+async def inbound_mails_request(method: str, *, params: dict[str, str] | None = None, body: dict[str, str] | None = None) -> httpx.Response:
+    url = os.getenv("SUPABASE_URL")
+    key = os.getenv("SUPABASE_SECRET_KEY")
+    if not url or not key:
+        raise HTTPException(503, "SUPABASE_URL과 SUPABASE_SECRET_KEY 설정이 필요합니다.")
     try:
-        async with httpx.AsyncClient(timeout=12) as client:
-            result = await client.get(
-                "https://api.resend.com/emails",
-                params={"limit": 100},
-                headers={"Authorization": f"Bearer {api_key}"},
+        async with httpx.AsyncClient(timeout=10) as client:
+            result = await client.request(
+                method, f"{url.rstrip('/')}/rest/v1/inbound_mails",
+                headers={"apikey": key, "Prefer": "return=minimal"}, params=params, json=body,
             )
     except httpx.RequestError as error:
-        raise HTTPException(502, "메일 목록을 불러오지 못했습니다.") from error
-    if result.status_code in (401, 403):
-        raise HTTPException(503, "메일 목록을 보려면 Resend 전체 권한(Full access) 키가 필요합니다.")
+        raise HTTPException(502, "메일 저장소에 연결할 수 없습니다.") from error
     if not result.is_success:
-        raise HTTPException(502, "메일 목록을 불러오지 못했습니다.")
+        raise HTTPException(502, "메일 저장소 요청에 실패했습니다.")
+    return result
+
+
+async def save_inbound_mail(data: InboundMail) -> SuccessResponse:
+    await inbound_mails_request("POST", body={"subject": data.subject, "from_email": str(data.from_email)})
+    return SuccessResponse(ok=True)
+
+
+async def list_contact_mails() -> AdminMailList:
+    """hello@sinbiworks.com으로 받은 메일을 최근 순으로 100건까지 돌려준다."""
+    result = await inbound_mails_request("GET", params={
+        "select": "id,subject,from_email,received_at", "order": "received_at.desc", "limit": "100",
+    })
     try:
-        rows = result.json()["data"]
         mails = []
-        for row in rows:
-            if CONTACT_TO_EMAIL not in (row.get("to") or []):
-                continue
-            reply_to = row.get("reply_to") or []
-            received_at = datetime.fromisoformat(row["created_at"]).astimezone(KST)
+        for row in result.json():
+            received_at = datetime.fromisoformat(row["received_at"]).astimezone(KST)
             mails.append(AdminMail(
                 id=row["id"],
-                subject=(row.get("subject") or "").removeprefix("[Sinbi] "),
-                reply_to=reply_to[0] if reply_to else "",
+                subject=row["subject"],
+                from_email=row["from_email"],
                 received_at=f"{received_at:%Y.%m.%d %H:%M}",
-                status=MAIL_STATUS_LABELS.get(row.get("last_event") or "", row.get("last_event") or "알 수 없음"),
             ))
     except (ValueError, KeyError, TypeError) as error:
         raise HTTPException(502, "메일 목록 형식이 올바르지 않습니다.") from error

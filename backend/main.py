@@ -2,7 +2,7 @@ import os
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import APIRouter, Cookie, Depends, FastAPI, HTTPException, Request, Response
+from fastapi import APIRouter, Cookie, Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 if __package__:
@@ -122,6 +122,15 @@ def inquiry_overview() -> site_service.InquiryOverview:
 @router.get("/admin/mails", dependencies=[Depends(admin_user)])
 async def admin_mails() -> site_service.AdminMailList:
     return await site_service.list_contact_mails()
+
+
+async def inbound_secret(x_inbound_secret: str | None = Header(default=None)) -> None:
+    site_service.require_inbound_secret(x_inbound_secret)
+
+
+@router.post("/inbound-mail", dependencies=[Depends(inbound_secret)])
+async def inbound_mail(data: site_service.InboundMail) -> site_service.SuccessResponse:
+    return await site_service.save_inbound_mail(data)
 
 
 @router.post("/send-email", dependencies=[Depends(require_frontend), Depends(admin_user)])

@@ -22,9 +22,8 @@ export type Inquiry = {
 export type AdminMail = {
   id: string;
   subject: string;
-  reply_to: string;
+  from_email: string;
   received_at: string;
-  status: string;
 };
 
 export type AdminMailList = { mails: AdminMail[] };
@@ -247,7 +246,7 @@ export const responseValidators: { [Path in ApiPath]: (value: unknown) => value 
   "/admin/mails": (value): value is AdminMailList =>
     isRecord(value) && Array.isArray(value.mails) && value.mails.every((mail: unknown) =>
       isRecord(mail) && typeof mail.id === "string" && typeof mail.subject === "string" &&
-      typeof mail.reply_to === "string" && typeof mail.received_at === "string" && typeof mail.status === "string",
+      typeof mail.from_email === "string" && typeof mail.received_at === "string",
     ),
   "/admin/inquiries/overview": (value): value is InquiryOverview =>
     isRecord(value) && isInquiryList(value.inquiries) &&

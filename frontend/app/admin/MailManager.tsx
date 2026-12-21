@@ -152,7 +152,6 @@ export function MailManager({ onBack }: { onBack: () => void }) {
                 <th className="px-3 py-2.5 font-semibold">제목</th>
                 <th className="px-3 py-2.5 font-semibold">보낸 사람</th>
                 <th className="px-3 py-2.5 font-semibold whitespace-nowrap md:w-40">받은 시각</th>
-                <th className="px-3 py-2.5 font-semibold whitespace-nowrap md:w-24">상태</th>
               </tr>
             </thead>
             <tbody>
@@ -160,14 +159,9 @@ export function MailManager({ onBack }: { onBack: () => void }) {
                 <tr key={mail.id} className="border-b border-foreground/30 last:border-b-0">
                   <td className="px-3 py-2.5 break-keep">{mail.subject || "(제목 없음)"}</td>
                   <td className="px-3 py-2.5 break-all">
-                    {mail.reply_to ? (
-                      <a className="underline-offset-4 hover:underline" href={`mailto:${mail.reply_to}`}>{mail.reply_to}</a>
-                    ) : (
-                      "-"
-                    )}
+                    <a className="underline-offset-4 hover:underline" href={`mailto:${mail.from_email}`}>{mail.from_email}</a>
                   </td>
                   <td className="px-3 py-2.5 whitespace-nowrap">{mail.received_at}</td>
-                  <td className="px-3 py-2.5 whitespace-nowrap">{mail.status}</td>
                 </tr>
               ))}
             </tbody>
