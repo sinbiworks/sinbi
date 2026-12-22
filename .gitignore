@@ -5,6 +5,9 @@ next-env.d.ts
 __pycache__/
 *.pyc
 vault/
+# 실제 이메일이 담긴 수강생 명단은 저장소에 올리지 않음
+backend/data/students.csv
+backend/data/team_users.csv
 # 비밀 값이 담긴 환경변수 파일은 저장소에 올리지 않음
 .env.local
 .env*.local
