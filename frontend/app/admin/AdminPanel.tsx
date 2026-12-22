@@ -10,11 +10,11 @@ import { useSiteStore } from "@/components/SiteProvider";
 import { Button } from "@/components/ui/button";
 import { LoginForm } from "../login/LoginForm";
 import { AgentOffice } from "./AgentOffice";
-import { MailManager } from "./MailManager";
 
-type AdminTab = "home" | "members" | "inquiries" | "agents" | "mail";
+type AdminTab = "home" | "members" | "inquiries" | "agents";
 
-const NAV_ITEMS: { id: AdminTab; label: string }[] = [
+// 메일 관리는 탭 대신 /admin/mail 페이지로 이동한다.
+const NAV_ITEMS: { id: AdminTab | "mail"; label: string }[] = [
   { id: "agents", label: "에이전트 사무실" },
   { id: "home", label: "관리 홈" },
   { id: "members", label: "회원 관리" },
@@ -96,7 +96,7 @@ function AdminContent({ userEmail }: { userEmail: string }) {
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setTab(item.id)}
+                onClick={() => (item.id === "mail" ? router.push("/admin/mail") : setTab(item.id))}
                 className={`flex-1 rounded-xl border px-3 py-2 text-center text-sm whitespace-nowrap transition-colors md:w-full md:flex-none md:text-left ${
                   active
                     ? "border-[#ffdf93] bg-[#343455] font-semibold text-[#ffdf93]"
@@ -154,10 +154,8 @@ function AdminContent({ userEmail }: { userEmail: string }) {
         )}
 
         {tab === "agents" && <AgentOffice
-            onOpenAgent={(screen) => (screen === "persona" ? router.push("/admin/persona") : setTab(screen))}
+            onOpenAgent={(screen) => router.push(screen === "persona" ? "/admin/persona" : "/admin/mail")}
           />}
-
-        {tab === "mail" && <MailManager onBack={() => setTab("agents")} />}
 
         {tab === "inquiries" && overview && (
           <section className="mt-6 flex flex-col gap-3">

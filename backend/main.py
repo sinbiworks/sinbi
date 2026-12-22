@@ -128,6 +128,11 @@ async def admin_mails() -> site_service.AdminMailList:
     return await site_service.list_contact_mails()
 
 
+@router.get("/admin/students", dependencies=[Depends(admin_user)])
+async def admin_students() -> site_service.StudentList:
+    return await site_service.list_students()
+
+
 async def inbound_secret(x_inbound_secret: str | None = Header(default=None)) -> None:
     site_service.require_inbound_secret(x_inbound_secret)
 

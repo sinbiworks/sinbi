@@ -28,6 +28,17 @@ export type AdminMail = {
 
 export type AdminMailList = { mails: AdminMail[] };
 
+export type Student = {
+  id: number;
+  name: string;
+  email: string;
+  team: string;
+  role: string;
+  last_login_at: string | null;
+};
+
+export type StudentList = { students: Student[] };
+
 export type AdminSendMail = {
   to: string;
   subject: string;
@@ -175,6 +186,7 @@ export type ApiResponses = {
   "/admin/inquiries": Inquiry[];
   "/admin/inquiries/overview": InquiryOverview;
   "/admin/mails": AdminMailList;
+  "/admin/students": StudentList;
   "/chat": { answer: string };
   "/contact-mail": SuccessResponse;
   "/send-email": SuccessResponse;
@@ -194,6 +206,10 @@ export type ApiArgs<Path extends ApiPath> = Path extends keyof ApiRequests ? [bo
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isNullableString(value: unknown): value is string | null {
+  return value === null || typeof value === "string";
 }
 
 function isSessionUser(value: unknown): value is SessionUser {
@@ -300,6 +316,12 @@ export const responseValidators: { [Path in ApiPath]: (value: unknown) => value 
     isRecord(value) && Array.isArray(value.mails) && value.mails.every((mail: unknown) =>
       isRecord(mail) && typeof mail.id === "string" && typeof mail.subject === "string" &&
       typeof mail.from_email === "string" && typeof mail.received_at === "string",
+    ),
+  "/admin/students": (value): value is StudentList =>
+    isRecord(value) && Array.isArray(value.students) && value.students.every((student: unknown) =>
+      isRecord(student) && typeof student.id === "number" && typeof student.name === "string" &&
+      typeof student.email === "string" && typeof student.team === "string" &&
+      typeof student.role === "string" && isNullableString(student.last_login_at),
     ),
   "/admin/inquiries/overview": (value): value is InquiryOverview =>
     isRecord(value) && isInquiryList(value.inquiries) &&

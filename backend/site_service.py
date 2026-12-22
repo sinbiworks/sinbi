@@ -262,6 +262,51 @@ async def list_contact_mails() -> AdminMailList:
     return AdminMailList(mails=mails)
 
 
+class Student(BaseModel):
+    id: int
+    name: str
+    email: str
+    team: str
+    role: str
+    last_login_at: str | None
+
+
+class StudentList(BaseModel):
+    students: list[Student]
+
+
+async def list_students() -> StudentList:
+    """주소록에 보여 줄 students 테이블의 수강생 목록을 번호 순으로 돌려준다. password_hash는 읽지 않는다."""
+    url = os.getenv("SUPABASE_URL")
+    key = os.getenv("SUPABASE_SECRET_KEY")
+    if not url or not key:
+        raise HTTPException(503, "SUPABASE_URL과 SUPABASE_SECRET_KEY 설정이 필요합니다.")
+    try:
+        async with httpx.AsyncClient(timeout=10) as client:
+            result = await client.get(
+                f"{url.rstrip('/')}/rest/v1/students",
+                headers={"apikey": key},
+                params={"select": "id,name,email,team,role,last_login_at", "order": "id.asc"},
+            )
+    except httpx.RequestError as error:
+        raise HTTPException(502, "수강생 저장소에 연결할 수 없습니다.") from error
+    if not result.is_success:
+        raise HTTPException(502, "수강생 목록 요청에 실패했습니다.")
+    try:
+        students = []
+        for row in result.json():
+            last_login_at = row["last_login_at"]
+            if last_login_at is not None:
+                last_login_at = f"{datetime.fromisoformat(last_login_at).astimezone(KST):%Y.%m.%d %H:%M}"
+            students.append(Student(
+                id=row["id"], name=row["name"], email=row["email"],
+                team=row["team"], role=row["role"], last_login_at=last_login_at,
+            ))
+    except (ValueError, KeyError, TypeError, ValidationError) as error:
+        raise HTTPException(502, "수강생 목록 형식이 올바르지 않습니다.") from error
+    return StudentList(students=students)
+
+
 class AdminSendMail(BaseModel):
     to: EmailStr
     subject: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=150, pattern=r"^[^\x00-\x1f\x7f]+$")]
