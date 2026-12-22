@@ -17,12 +17,12 @@ if __package__:
     from .spokes.admin.controller.admin_controller import router as admin_router
 else:
     import site_service
-    from backend.spokes.workspace.seoul.adapter.inbound.api.v1.router.cctv_router import router as cctv_router
-    from backend.spokes.workspace.seoul.adapter.inbound.api.v1.router.seoul_router import router as seoul_router
+    from spokes.workspace.seoul.adapter.inbound.api.v1.router.cctv_router import router as cctv_router
+    from spokes.workspace.seoul.adapter.inbound.api.v1.router.seoul_router import router as seoul_router
     from spokes.launcher.feature.controller.feature_controller import router as feature_router
-    from backend.shared.login.controller.login_controller import google_router
-    from backend.shared.login.service.login_service import LoginService
-    from backend.spokes.workspace.titanic.adapter.inbound.api.v1.router.titanic_router import router as titanic_router
+    from shared.login.controller.login_controller import google_router
+    from shared.login.service.login_service import LoginService
+    from spokes.workspace.titanic.adapter.inbound.api.v1.router.titanic_router import router as titanic_router
     from shared.auth.controller.auth_controller import router as auth_router
     from spokes.admin.controller.admin_controller import router as admin_router
 
