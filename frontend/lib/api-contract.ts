@@ -68,6 +68,31 @@ export type TitanicDerivedFeature = Pick<TitanicFeature, "name" | "label" | "dat
   method: string | null;
 };
 
+export type TitanicHandling =
+  | "keep" | "fill_mean" | "fill_median" | "fill_mode" | "drop_missing_rows" | "remove_outliers" | "clip_outliers"
+  | "binning" | "standardize" | "label_encode" | "one_hot_encode" | "extract";
+
+export type TitanicPreprocessRequest = { features: { name: string; handling: TitanicHandling }[] };
+
+export type TitanicPreprocessResult = {
+  row_count_before: number;
+  row_count_after: number;
+  column_count: number;
+  missing_count_after: number;
+  excluded_features: { name: string; label: string }[];
+  feature_results: {
+    name: string;
+    label: string;
+    handling: TitanicHandling;
+    missing_before: number;
+    missing_after: number;
+    outlier_before: number | null;
+    outlier_after: number | null;
+    result_columns: string[];
+  }[];
+  preview: { column_total: number; columns: string[]; rows: string[][] };
+};
+
 export type FeatureUploadFile = { filename: string; content: string };
 
 export type FeaturePreview = {
@@ -137,6 +162,7 @@ type ApiRequests = {
   "/contact-mail": ContactMail;
   "/send-email": AdminSendMail;
   "/titanic/predict": TitanicPassenger;
+  "/titanic/preprocess": TitanicPreprocessRequest;
   "/feature/upload": { files: FeatureUploadFile[] };
   "/seoul/allocation": AllocationSettingsRequest;
 };
@@ -157,6 +183,7 @@ export type ApiResponses = {
   "/titanic/features": TitanicFeature[];
   "/titanic/derived-features": TitanicDerivedFeature[];
   "/titanic/predict": { survives: boolean };
+  "/titanic/preprocess": TitanicPreprocessResult;
   "/feature/upload": { saved_files: FeatureSavedFile[] };
   "/cctv/map": CrimeMap;
   "/seoul/allocation": AllocationOptimizationResponse;
@@ -210,6 +237,32 @@ const isStringList = (value: unknown): value is string[] =>
 function isFeaturePreview(value: unknown): value is FeaturePreview {
   return isRecord(value) && typeof value.row_count === "number" && typeof value.column_count === "number" &&
     isStringList(value.columns) && Array.isArray(value.rows) && value.rows.every(isStringList);
+}
+
+const TITANIC_HANDLINGS: TitanicHandling[] = [
+  "keep", "fill_mean", "fill_median", "fill_mode", "drop_missing_rows", "remove_outliers", "clip_outliers",
+  "binning", "standardize", "label_encode", "one_hot_encode", "extract",
+];
+
+export const isTitanicHandling = (value: unknown): value is TitanicHandling =>
+  TITANIC_HANDLINGS.some((handling) => handling === value);
+
+const isCountOrNull = (value: unknown) => value === null || typeof value === "number";
+
+function isTitanicPreprocessResult(value: unknown): value is TitanicPreprocessResult {
+  return isRecord(value) &&
+    ["row_count_before", "row_count_after", "column_count", "missing_count_after"].every((key) => typeof value[key] === "number") &&
+    Array.isArray(value.excluded_features) && value.excluded_features.every((feature: unknown) =>
+      isRecord(feature) && typeof feature.name === "string" && typeof feature.label === "string",
+    ) &&
+    Array.isArray(value.feature_results) && value.feature_results.every((feature: unknown) =>
+      isRecord(feature) && typeof feature.name === "string" && typeof feature.label === "string" &&
+      isTitanicHandling(feature.handling) && typeof feature.missing_before === "number" &&
+      typeof feature.missing_after === "number" && isCountOrNull(feature.outlier_before) &&
+      isCountOrNull(feature.outlier_after) && isStringList(feature.result_columns),
+    ) &&
+    isRecord(value.preview) && typeof value.preview.column_total === "number" &&
+    isStringList(value.preview.columns) && Array.isArray(value.preview.rows) && value.preview.rows.every(isStringList);
 }
 
 const CRIME_MAP_METRIC_KEYS: CrimeMapMetricKey[] = ["crime_count", "crime_per_10k", "arrest_count", "cctv_count", "population"];
@@ -271,6 +324,7 @@ export const responseValidators: { [Path in ApiPath]: (value: unknown) => value 
   "/titanic/derived-features": isTitanicDerivedFeatureList,
   "/titanic/predict": (value): value is ApiResponses["/titanic/predict"] =>
     isRecord(value) && typeof value.survives === "boolean",
+  "/titanic/preprocess": isTitanicPreprocessResult,
   "/feature/upload": (value): value is ApiResponses["/feature/upload"] =>
     isRecord(value) && Array.isArray(value.saved_files) && value.saved_files.every((file: unknown) =>
       isRecord(file) && typeof file.filename === "string" && typeof file.size === "number" &&

@@ -9,9 +9,10 @@ import titanicHero from "@/assets/titanic-hero.webp";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
-import type { TitanicPassenger, TitanicSummary } from "@/lib/api-contract";
+import type { TitanicPassenger, TitanicPreprocessResult, TitanicSummary } from "@/lib/api-contract";
 import { FeatureEngineering } from "./FeatureEngineering";
 import { ModelScoreChart } from "./ModelScoreChart";
+import { PreprocessResult } from "./PreprocessResult";
 
 const DATA_SUMMARY = [
   { label: "학습 데이터", key: "train_count", unit: "명", href: "/titanic/training-data" },
@@ -25,9 +26,9 @@ const DATA_SUMMARY = [
   href: string | null;
 }[];
 
-type StepId = "exploration" | "diagnosis" | "model" | "prediction";
+type StepId = "exploration" | "diagnosis" | "result" | "model" | "prediction";
 
-type TocStep = { number: string; label: string } & ({ id: StepId; disabled?: false } | { id: null; disabled: true });
+type TocStep = { id: StepId; number: string; label: string };
 
 const TOC_GROUPS: { title: string; steps: TocStep[] }[] = [
   {
@@ -35,7 +36,7 @@ const TOC_GROUPS: { title: string; steps: TocStep[] }[] = [
     steps: [
       { id: "exploration", number: "01", label: "데이터 탐색" },
       { id: "diagnosis", number: "02", label: "데이터 진단 및 전처리" },
-      { id: null, number: "03", label: "전처리 결과 (적용 후)", disabled: true },
+      { id: "result", number: "03", label: "전처리 결과 (적용 후)" },
     ],
   },
   {
@@ -50,6 +51,7 @@ const TOC_GROUPS: { title: string; steps: TocStep[] }[] = [
 const STEP_TITLES: Record<StepId, string> = {
   exploration: "01 데이터 탐색",
   diagnosis: "02 데이터 진단 및 전처리",
+  result: "03 전처리 결과 (적용 후)",
   model: "04 모델 학습",
   prediction: "05 생존 예측",
 };
@@ -65,6 +67,8 @@ export function TitanicPage() {
   const [predictionError, setPredictionError] = useState("");
   const [summary, setSummary] = useState<TitanicSummary | null>(null);
   const [summaryError, setSummaryError] = useState("");
+  // 03단계는 전처리 적용이 성공했을 때만 열린다.
+  const [preprocessResult, setPreprocessResult] = useState<TitanicPreprocessResult | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -108,6 +112,11 @@ export function TitanicPage() {
     } finally {
       setPredicting(false);
     }
+  }
+
+  function showPreprocessResult(result: TitanicPreprocessResult | null) {
+    setPreprocessResult(result);
+    if (result) setActiveStep("result");
   }
 
   const summaryStatus = summaryError ? (
@@ -156,12 +165,10 @@ export function TitanicPage() {
                   <li key={step.number}>
                     <button
                       type="button"
-                      disabled={step.disabled}
+                      disabled={step.id === "result" && !preprocessResult}
                       aria-current={step.id === activeStep ? "step" : undefined}
-                      aria-controls={step.id ? `titanic-step-${step.id}` : undefined}
-                      onClick={() => {
-                        if (step.id) setActiveStep(step.id);
-                      }}
+                      aria-controls={`titanic-step-${step.id}`}
+                      onClick={() => setActiveStep(step.id)}
                       className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-2xl px-2 text-sm text-muted-foreground hover:bg-neutral-100 hover:text-foreground focus-visible:outline-2 focus-visible:outline-foreground disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent disabled:hover:text-muted-foreground aria-[current=step]:bg-neutral-200 aria-[current=step]:font-semibold aria-[current=step]:text-foreground sm:min-h-10 dark:hover:bg-neutral-700 dark:aria-[current=step]:bg-neutral-600"
                     >
                       <span className="tabular-nums">{step.number}</span>
@@ -214,7 +221,11 @@ export function TitanicPage() {
           </StepPanel>
 
           <StepPanel id="diagnosis" activeStep={activeStep}>
-            <FeatureEngineering />
+            <FeatureEngineering onApplied={showPreprocessResult} />
+          </StepPanel>
+
+          <StepPanel id="result" activeStep={activeStep}>
+            {preprocessResult && <PreprocessResult result={preprocessResult} />}
           </StepPanel>
 
           <StepPanel id="model" activeStep={activeStep}>

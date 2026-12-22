@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
-import type { TitanicDerivedFeature, TitanicFeature } from "@/lib/api-contract";
+import { isTitanicHandling } from "@/lib/api-contract";
+import type { TitanicDerivedFeature, TitanicFeature, TitanicHandling, TitanicPreprocessResult } from "@/lib/api-contract";
 
 const DATA_TYPE_LABELS: Record<TitanicFeature["data_type"], string> = {
   integer: "정수",
@@ -21,7 +22,10 @@ const SCALE_LABELS: Record<TitanicFeature["scale"], string> = {
 
 const isNumeric = (feature: TitanicFeature) => feature.data_type !== "string";
 
-const HANDLING_OPTIONS: { value: string; label: string; applies: (feature: TitanicFeature) => boolean }[] = [
+// 파생 피처를 뽑을 수 있는 원본 피처 (Name → Title, Cabin → Deck, Ticket → TicketGroupSize)
+const EXTRACTABLE_FEATURES = ["Name", "Cabin", "Ticket"];
+
+export const HANDLING_OPTIONS: { value: TitanicHandling; label: string; applies: (feature: TitanicFeature) => boolean }[] = [
   { value: "keep", label: "그대로 사용", applies: () => true },
   { value: "fill_mean", label: "결측치 평균 대체", applies: (f) => f.missing_count > 0 && isNumeric(f) },
   { value: "fill_median", label: "결측치 중앙값 대체", applies: (f) => f.missing_count > 0 && isNumeric(f) },
@@ -33,7 +37,7 @@ const HANDLING_OPTIONS: { value: string; label: string; applies: (feature: Titan
   { value: "standardize", label: "표준화", applies: isNumeric },
   { value: "label_encode", label: "라벨 인코딩", applies: (f) => f.data_type === "string" },
   { value: "one_hot_encode", label: "원-핫 인코딩", applies: (f) => f.scale === "nominal" || f.scale === "ordinal" },
-  { value: "extract", label: "파생 피처 추출", applies: (f) => f.data_type === "string" },
+  { value: "extract", label: "파생 피처 추출", applies: (f) => EXTRACTABLE_FEATURES.includes(f.name) },
 ];
 
 const HEADERS = ["사용", "피처", "데이터 타입", "스케일", "결측치", "아웃라이어", "처리 방법"];
@@ -50,11 +54,13 @@ const CELL_SELECT_CLASS =
 
 type FeatureLists = { features: TitanicFeature[]; derived_features: TitanicDerivedFeature[] };
 
-export function FeatureEngineering() {
+export function FeatureEngineering({ onApplied }: { onApplied: (result: TitanicPreprocessResult | null) => void }) {
   const [lists, setLists] = useState<FeatureLists | null>(null);
   const [error, setError] = useState("");
   const [excluded, setExcluded] = useState<ReadonlySet<string>>(new Set());
-  const [handlings, setHandlings] = useState<Record<string, string>>({});
+  const [handlings, setHandlings] = useState<Record<string, TitanicHandling>>({});
+  const [applying, setApplying] = useState(false);
+  const [applyError, setApplyError] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -80,7 +86,39 @@ export function FeatureEngineering() {
   }
 
   function handle(name: string, handling: string) {
+    if (!isTitanicHandling(handling)) return;
     setHandlings((current) => ({ ...current, [name]: handling }));
+  }
+
+  // 사용하는 피처와 처리 방법을 백엔드로 보내고, 성공했을 때만 03단계 결과를 연다.
+  async function apply() {
+    if (!lists || applying) return;
+    const used = lists.features.filter((feature) => !excluded.has(feature.name));
+    const unselected = used.filter((feature) => !handlings[feature.name]);
+    setApplyError("");
+    if (used.length === 0) {
+      setApplyError("사용할 피처를 하나 이상 선택해 주세요.");
+      onApplied(null);
+      return;
+    }
+    if (unselected.length > 0) {
+      setApplyError(`처리 방법을 선택하지 않은 피처가 있습니다: ${unselected.map((feature) => feature.label).join(", ")}`);
+      onApplied(null);
+      return;
+    }
+
+    setApplying(true);
+    try {
+      const result = await api("/titanic/preprocess", {
+        features: used.map((feature) => ({ name: feature.name, handling: handlings[feature.name] })),
+      });
+      onApplied(result);
+    } catch (caught) {
+      setApplyError(caught instanceof Error ? caught.message : "전처리를 적용하지 못했습니다.");
+      onApplied(null);
+    } finally {
+      setApplying(false);
+    }
   }
 
   const totalCount = lists ? lists.features.length : 0;
@@ -111,8 +149,11 @@ export function FeatureEngineering() {
           />
           <DerivedFeatureTable features={lists.derived_features} />
 
-          <div className="mt-4 flex justify-end">
-            <Button type="button">전처리 적용</Button>
+          <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
+            {applyError && <p role="alert" className="text-sm text-destructive">{applyError}</p>}
+            <Button type="button" onClick={apply} disabled={applying}>
+              {applying ? "적용 중…" : "전처리 적용"}
+            </Button>
           </div>
         </>
       ) : error ? (
@@ -210,7 +251,7 @@ function FeatureTable({
   labelledBy: string;
   features: TitanicFeature[];
   excluded: ReadonlySet<string>;
-  handlings: Record<string, string>;
+  handlings: Record<string, TitanicHandling>;
   onToggle: (name: string, used: boolean) => void;
   onHandle: (name: string, handling: string) => void;
 }) {
