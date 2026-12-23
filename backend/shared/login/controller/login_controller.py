@@ -43,7 +43,7 @@ async def google_callback(
         raise HTTPException(400, "로그인 요청이 올바르지 않습니다. 다시 로그인해 주세요.")
 
     user = await LoginService.fetch_google_user(code)
-    response = RedirectResponse(LoginService.frontend_url(), status_code=302)
+    response = RedirectResponse(LoginService.after_login_url(), status_code=302)
     response.set_cookie(
         LoginService.SESSION_COOKIE, LoginService.create_session_token(user), httponly=True,
         samesite="lax", secure=LoginService.cookie_secure(), max_age=SESSION_SECONDS,

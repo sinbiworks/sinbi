@@ -4,6 +4,7 @@ import hmac
 import os
 from pathlib import Path
 import re
+import secrets
 from typing import Annotated, Literal
 
 import httpx
@@ -307,6 +308,250 @@ async def list_students() -> StudentList:
     return StudentList(students=students)
 
 
+TEAM_ONE = "1팀"
+
+
+class TeamAccess(BaseModel):
+    name: str
+    team: str
+
+
+async def get_team_access(user: SessionUser) -> TeamAccess:
+    """로그인한 사람이 students 테이블에서 1팀이거나 관리자일 때만 1팀 전용 화면(라운지·작업장) 입장을 허락한다."""
+    url = os.getenv("SUPABASE_URL")
+    key = os.getenv("SUPABASE_SECRET_KEY")
+    if not url or not key:
+        raise HTTPException(503, "SUPABASE_URL과 SUPABASE_SECRET_KEY 설정이 필요합니다.")
+    try:
+        async with httpx.AsyncClient(timeout=10) as client:
+            result = await client.get(
+                f"{url.rstrip('/')}/rest/v1/students",
+                headers={"apikey": key},
+                params={"select": "name,team", "email": f"eq.{user.email.strip().lower()}", "limit": "1"},
+            )
+    except httpx.RequestError as error:
+        raise HTTPException(502, "수강생 저장소에 연결할 수 없습니다.") from error
+    if not result.is_success:
+        raise HTTPException(502, "수강생 정보 요청에 실패했습니다.")
+    try:
+        rows = result.json()
+        student = TeamAccess(name=rows[0]["name"], team=rows[0]["team"]) if rows else None
+    except (ValueError, KeyError, TypeError, IndexError, ValidationError) as error:
+        raise HTTPException(502, "수강생 정보 형식이 올바르지 않습니다.") from error
+    if student is not None and student.team == TEAM_ONE:
+        await mark_presence(user.email, True)
+        return student
+    # 관리자 로그인 이메일은 students 명단과 다를 수 있어 팀과 관계없이 들여보낸다.
+    if user.is_admin:
+        await mark_presence(user.email, True)
+        return TeamAccess(name=student.name if student else "관리자", team=TEAM_ONE)
+    raise HTTPException(403, "1팀 팀원만 들어올 수 있습니다.")
+
+
+WorkshopRoleId = Literal["aa", "dba", "dev", "fe"]
+WorkshopCharacterId = Literal[
+    "publisher", "developer", "architect", "dba", "stargazer", "barista",
+    "gamer", "gardener", "detective", "guitarist", "dreamer", "photographer",
+]
+
+
+class WorkshopAgentRequest(BaseModel):
+    agent_name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20)]
+    role: WorkshopRoleId
+    character: WorkshopCharacterId
+
+
+class WorkshopRoleRequest(BaseModel):
+    role: WorkshopRoleId
+
+
+class WorkshopMember(BaseModel):
+    name: str
+    agent_name: str
+    role: WorkshopRoleId
+    character: WorkshopCharacterId
+    is_me: bool
+    is_online: bool
+
+
+class WorkshopRoleList(BaseModel):
+    members: list[WorkshopMember]
+    gathered: bool
+
+
+class WorkshopMeetingRequest(BaseModel):
+    gathered: bool
+
+
+def workshop_table_endpoint(table: str) -> tuple[str, dict[str, str]]:
+    url = os.getenv("SUPABASE_URL")
+    key = os.getenv("SUPABASE_SECRET_KEY")
+    if not url or not key:
+        raise HTTPException(503, "SUPABASE_URL과 SUPABASE_SECRET_KEY 설정이 필요합니다.")
+    return f"{url.rstrip('/')}/rest/v1/{table}", {"apikey": key}
+
+
+def workshop_roles_endpoint() -> tuple[str, dict[str, str]]:
+    return workshop_table_endpoint("workshop_roles")
+
+
+# 로그아웃 없이 브라우저를 닫거나 세션이 끝난 사람은 마지막 활동 뒤 이 시간이 지나면 오프라인으로 본다.
+PRESENCE_TIMEOUT = timedelta(minutes=30)
+
+
+async def mark_presence(email: str, online: bool) -> None:
+    """에이전트가 있는 사람의 접속 상태와 마지막 활동 시각을 갱신한다.
+    접속 표시는 부가 정보라서 실패해도 로그인·로그아웃·입장 요청은 막지 않고 서버 로그만 남긴다."""
+    try:
+        endpoint, headers = workshop_roles_endpoint()
+        async with httpx.AsyncClient(timeout=10) as client:
+            result = await client.patch(
+                endpoint,
+                headers={**headers, "Prefer": "return=minimal"},
+                params={"email": f"eq.{email.strip().lower()}"},
+                json={"online": online, "last_seen_at": datetime.now(timezone.utc).isoformat()},
+            )
+        if not result.is_success:
+            print(f"[presence] 접속 상태 저장 실패: {result.status_code}")
+    except (HTTPException, httpx.RequestError) as error:
+        print(f"[presence] 접속 상태 저장 실패: {error}")
+
+
+def is_present(online: object, last_seen_at: object) -> bool:
+    if online is not True or not isinstance(last_seen_at, str):
+        return False
+    return datetime.now(timezone.utc) - datetime.fromisoformat(last_seen_at) <= PRESENCE_TIMEOUT
+
+
+async def get_workshop_gathered(team: str) -> bool:
+    """팀의 모임 상태를 읽는다. 아직 한 번도 모인 적 없는 팀은 모이지 않은 상태다."""
+    endpoint, headers = workshop_table_endpoint("workshop_meetings")
+    try:
+        async with httpx.AsyncClient(timeout=10) as client:
+            result = await client.get(endpoint, headers=headers, params={"select": "gathered", "team": f"eq.{team}"})
+    except httpx.RequestError as error:
+        raise HTTPException(502, "모임 상태 저장소에 연결할 수 없습니다.") from error
+    if not result.is_success:
+        raise HTTPException(502, "모임 상태 요청에 실패했습니다.")
+    try:
+        rows = result.json()
+        gathered = rows[0]["gathered"] if rows else False
+    except (ValueError, KeyError, TypeError, IndexError) as error:
+        raise HTTPException(502, "모임 상태 형식이 올바르지 않습니다.") from error
+    if not isinstance(gathered, bool):
+        raise HTTPException(502, "모임 상태 형식이 올바르지 않습니다.")
+    return gathered
+
+
+async def set_workshop_meeting(user: SessionUser, data: WorkshopMeetingRequest) -> SuccessResponse:
+    """관리자가 팀 에이전트를 가운데로 모이게 하거나 자리로 돌려보낸다."""
+    access = await get_team_access(user)
+    endpoint, headers = workshop_table_endpoint("workshop_meetings")
+    row = {"team": access.team, "gathered": data.gathered, "updated_at": datetime.now(timezone.utc).isoformat()}
+    try:
+        async with httpx.AsyncClient(timeout=10) as client:
+            result = await client.post(
+                endpoint,
+                headers={**headers, "Prefer": "resolution=merge-duplicates,return=minimal"},
+                params={"on_conflict": "team"},
+                json=row,
+            )
+    except httpx.RequestError as error:
+        raise HTTPException(502, "모임 상태 저장소에 연결할 수 없습니다.") from error
+    if not result.is_success:
+        raise HTTPException(502, "모임 상태 저장에 실패했습니다.")
+    return SuccessResponse(ok=True)
+
+
+async def save_workshop_agent(user: SessionUser, data: WorkshopAgentRequest) -> SuccessResponse:
+    """1팀 입장 확인을 통과한 사람의 에이전트(이름·역할·캐릭터)를 workshop_roles에 저장한다. 다시 설정하면 덮어쓴다."""
+    access = await get_team_access(user)
+    endpoint, headers = workshop_roles_endpoint()
+    row = {
+        "email": user.email.strip().lower(),
+        "name": access.name,
+        "team": access.team,
+        "agent_name": data.agent_name,
+        "role": data.role,
+        "character": data.character,
+        "online": True,
+        "last_seen_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+    }
+    try:
+        async with httpx.AsyncClient(timeout=10) as client:
+            result = await client.post(
+                endpoint,
+                headers={**headers, "Prefer": "resolution=merge-duplicates,return=minimal"},
+                params={"on_conflict": "email"},
+                json=row,
+            )
+    except httpx.RequestError as error:
+        raise HTTPException(502, "에이전트 저장소에 연결할 수 없습니다.") from error
+    if not result.is_success:
+        raise HTTPException(502, "에이전트 저장에 실패했습니다.")
+    return SuccessResponse(ok=True)
+
+
+async def change_workshop_role(user: SessionUser, data: WorkshopRoleRequest) -> SuccessResponse:
+    """작업장에서 내 에이전트를 다른 역할 구역으로 옮겼을 때 역할만 바꾼다. 에이전트가 없으면 409를 돌려준다."""
+    await get_team_access(user)
+    endpoint, headers = workshop_roles_endpoint()
+    try:
+        async with httpx.AsyncClient(timeout=10) as client:
+            result = await client.patch(
+                endpoint,
+                headers={**headers, "Prefer": "return=representation"},
+                params={"email": f"eq.{user.email.strip().lower()}", "select": "email"},
+                json={"role": data.role, "updated_at": datetime.now(timezone.utc).isoformat()},
+            )
+    except httpx.RequestError as error:
+        raise HTTPException(502, "에이전트 저장소에 연결할 수 없습니다.") from error
+    if not result.is_success:
+        raise HTTPException(502, "역할 변경에 실패했습니다.")
+    try:
+        changed = len(result.json())
+    except (ValueError, TypeError) as error:
+        raise HTTPException(502, "역할 변경 응답 형식이 올바르지 않습니다.") from error
+    if changed == 0:
+        raise HTTPException(409, "에이전트를 먼저 설정해 주세요.")
+    return SuccessResponse(ok=True)
+
+
+async def list_workshop_roles(user: SessionUser) -> WorkshopRoleList:
+    """작업장에 보여 줄 같은 팀 팀원들의 에이전트(설정한 순서)와 모임 상태를 돌려준다. 이메일은 내보내지 않는다."""
+    access = await get_team_access(user)
+    endpoint, headers = workshop_roles_endpoint()
+    try:
+        async with httpx.AsyncClient(timeout=10) as client:
+            result = await client.get(
+                endpoint,
+                headers=headers,
+                params={
+                    "select": "email,name,agent_name,role,character,online,last_seen_at",
+                    "team": f"eq.{access.team}",
+                    "order": "updated_at.asc",
+                },
+            )
+    except httpx.RequestError as error:
+        raise HTTPException(502, "에이전트 저장소에 연결할 수 없습니다.") from error
+    if not result.is_success:
+        raise HTTPException(502, "팀 에이전트 목록 요청에 실패했습니다.")
+    my_email = user.email.strip().lower()
+    try:
+        members = [
+            WorkshopMember(
+                name=row["name"], agent_name=row["agent_name"], role=row["role"],
+                character=row["character"], is_me=row["email"] == my_email,
+                is_online=is_present(row["online"], row["last_seen_at"]),
+            )
+            for row in result.json()
+        ]
+    except (ValueError, KeyError, TypeError, ValidationError) as error:
+        raise HTTPException(502, "팀 에이전트 목록 형식이 올바르지 않습니다.") from error
+    return WorkshopRoleList(members=members, gathered=await get_workshop_gathered(access.team))
+
+
 class AdminSendMail(BaseModel):
     to: EmailStr
     subject: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=150, pattern=r"^[^\x00-\x1f\x7f]+$")]
@@ -338,6 +583,171 @@ def send_admin_mail(data: AdminSendMail) -> SuccessResponse:
         raise HTTPException(502, "메일을 보내지 못했습니다. 받는 주소를 확인하고 다시 시도해 주세요.") from error
     if not isinstance(result.get("id"), str):
         raise HTTPException(502, "메일을 보내지 못했습니다.")
+    return SuccessResponse(ok=True)
+
+
+TEAM_INVITE_LOGIN_URL = "https://sinbiworks.com/login"
+TEAM_INVITE_CONTACT_NAME = "김경식"
+TEMP_PASSWORD_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789"
+
+
+class TeamInviteRequest(BaseModel):
+    student_ids: Annotated[list[int], Field(min_length=1, max_length=20)]
+    request_id: UUID4
+
+
+class TeamInviteResult(BaseModel):
+    student_id: int
+    name: str
+    email: str
+    ok: bool
+    message: str
+
+
+class TeamInviteResponse(BaseModel):
+    results: list[TeamInviteResult]
+
+
+def new_temporary_password() -> str:
+    return "".join(secrets.choice(TEMP_PASSWORD_ALPHABET) for _ in range(16))
+
+
+async def find_auth_user_id(client: httpx.AsyncClient, base: str, headers: dict[str, str], email: str) -> str | None:
+    """Supabase Auth 사용자 목록에서 이메일이 같은 사용자의 id를 찾는다."""
+    for page in range(1, 51):
+        result = await client.get(f"{base}/auth/v1/admin/users", headers=headers, params={"page": page, "per_page": 200})
+        if not result.is_success:
+            raise HTTPException(502, "인증 사용자 목록을 읽지 못했습니다.")
+        users = result.json().get("users", [])
+        for user in users:
+            if str(user.get("email", "")).lower() == email:
+                return str(user["id"])
+        if len(users) < 200:
+            return None
+    return None
+
+
+async def set_auth_password(email: str, password: str) -> None:
+    """이메일로 로그인할 수 있는 Supabase Auth 계정을 만들거나, 이미 있으면 비밀번호를 바꾼다."""
+    url = os.getenv("SUPABASE_URL")
+    key = os.getenv("SUPABASE_SECRET_KEY")
+    if not url or not key:
+        raise HTTPException(503, "SUPABASE_URL과 SUPABASE_SECRET_KEY 설정이 필요합니다.")
+    base, headers = url.rstrip("/"), {"apikey": key}
+    email = email.strip().lower()
+    async with httpx.AsyncClient(timeout=15) as client:
+        created = await client.post(
+            f"{base}/auth/v1/admin/users", headers=headers,
+            json={"email": email, "password": password, "email_confirm": True},
+        )
+        if created.is_success:
+            return
+        error_code = created.json().get("error_code") if created.headers.get("content-type", "").startswith("application/json") else None
+        if error_code != "email_exists":
+            raise HTTPException(502, "로그인 계정을 만들지 못했습니다.")
+        user_id = await find_auth_user_id(client, base, headers, email)
+        if user_id is None:
+            raise HTTPException(502, "기존 로그인 계정을 찾지 못했습니다.")
+        updated = await client.put(f"{base}/auth/v1/admin/users/{user_id}", headers=headers, json={"password": password})
+        if not updated.is_success:
+            raise HTTPException(502, "기존 계정의 비밀번호를 바꾸지 못했습니다.")
+
+
+def team_invite_text(name: str, email: str, password: str) -> str:
+    return (
+        f"{name}님, 안녕하세요.\n\n"
+        "1팀 프로젝트 작업장에 초대합니다.\n\n"
+        f"로그인 주소: {TEAM_INVITE_LOGIN_URL}\n"
+        f"아이디: {email}\n"
+        f"임시 비밀번호: {password}\n\n"
+        "로그인하면 라운지로 바로 들어갑니다. 에이전트 이름과 역할, 캐릭터를 정하고 작업장 이동을 눌러 주세요.\n"
+        "처음 로그인한 뒤에는 왼쪽 위 메뉴의 '비밀번호 변경'에서 비밀번호를 꼭 바꿔 주세요.\n\n"
+        "이 비밀번호는 다른 사람에게 알려 주지 마세요.\n"
+        f"이 메일은 발신 전용입니다. 궁금한 점은 {TEAM_INVITE_CONTACT_NAME}에게 물어봐 주세요.\n"
+    )
+
+
+async def send_team_invites(data: TeamInviteRequest) -> TeamInviteResponse:
+    """고른 1팀 팀원마다 임시 비밀번호로 로그인 계정을 준비하고 초대 메일을 보낸다. 결과는 사람별로 돌려준다."""
+    api_key = os.getenv("RESEND_API_KEY")
+    url = os.getenv("SUPABASE_URL")
+    key = os.getenv("SUPABASE_SECRET_KEY")
+    if not api_key:
+        raise HTTPException(503, "RESEND_API_KEY 설정이 필요합니다.")
+    if not url or not key:
+        raise HTTPException(503, "SUPABASE_URL과 SUPABASE_SECRET_KEY 설정이 필요합니다.")
+    ids = sorted(set(data.student_ids))
+    try:
+        async with httpx.AsyncClient(timeout=10) as client:
+            result = await client.get(
+                f"{url.rstrip('/')}/rest/v1/students",
+                headers={"apikey": key},
+                params={"select": "id,name,email", "team": f"eq.{TEAM_ONE}", "id": f"in.({','.join(map(str, ids))})", "order": "id.asc"},
+            )
+    except httpx.RequestError as error:
+        raise HTTPException(502, "수강생 저장소에 연결할 수 없습니다.") from error
+    if not result.is_success:
+        raise HTTPException(502, "수강생 정보 요청에 실패했습니다.")
+    try:
+        students = [(int(row["id"]), str(row["name"]), str(row["email"]).strip().lower()) for row in result.json()]
+    except (ValueError, KeyError, TypeError) as error:
+        raise HTTPException(502, "수강생 정보 형식이 올바르지 않습니다.") from error
+    if len(students) != len(ids):
+        raise HTTPException(400, "1팀 팀원이 아닌 사람이 포함되어 있습니다.")
+
+    resend.api_key = api_key
+    results: list[TeamInviteResult] = []
+    for student_id, name, email in students:
+        password = new_temporary_password()
+        try:
+            await set_auth_password(email, password)
+        except (HTTPException, httpx.RequestError, ValueError) as error:
+            detail = str(error.detail) if isinstance(error, HTTPException) else "인증 서버에 연결할 수 없습니다."
+            results.append(TeamInviteResult(student_id=student_id, name=name, email=email, ok=False, message=detail))
+            continue
+        try:
+            sent = resend.Emails.send(
+                {
+                    "from": os.getenv("CONTACT_FROM_EMAIL") or CONTACT_FROM_DEFAULT,
+                    "to": [email],
+                    "subject": "[Sinbi] 1팀 작업장 로그인 안내",
+                    "text": team_invite_text(name, email, password),
+                },
+                {"idempotency_key": f"team-invite/{data.request_id}/{student_id}"},
+            )
+            ok = isinstance(sent.get("id"), str)
+        except resend.exceptions.ResendError as error:
+            print(f"[team-invite] Resend 오류: {error}")
+            ok = False
+        results.append(TeamInviteResult(
+            student_id=student_id, name=name, email=email, ok=ok,
+            message="초대 메일을 보냈습니다." if ok else "비밀번호는 새로 정해졌지만 메일을 보내지 못했습니다. 다시 보내 주세요.",
+        ))
+    return TeamInviteResponse(results=results)
+
+
+class PasswordChange(BaseModel):
+    current_password: str = Field(min_length=1)
+    new_password: str = Field(min_length=8, max_length=72)
+
+
+async def change_password(access_token: str | None, data: PasswordChange) -> SuccessResponse:
+    """이메일로 로그인한 사람이 현재 비밀번호를 확인한 뒤 새 비밀번호로 바꾼다."""
+    if not access_token:
+        raise HTTPException(400, "이메일·비밀번호로 로그인한 계정만 비밀번호를 바꿀 수 있습니다.")
+    if data.current_password == data.new_password:
+        raise HTTPException(400, "새 비밀번호가 현재 비밀번호와 같습니다.")
+    user = await get_current_user(access_token)
+    checked = await auth_request(
+        "POST", "token?grant_type=password", body={"email": user.email, "password": data.current_password},
+    )
+    if not checked.is_success:
+        raise HTTPException(400, "현재 비밀번호가 맞지 않습니다.")
+    result = await auth_request("PUT", "user", token=access_token, body={"password": data.new_password})
+    if result.status_code == 422:
+        raise HTTPException(400, "사용할 수 없는 비밀번호입니다. 더 길고 복잡하게 정해 주세요.")
+    if not result.is_success:
+        raise HTTPException(502, "비밀번호를 바꾸지 못했습니다.")
     return SuccessResponse(ok=True)
 
 
@@ -402,7 +812,9 @@ async def get_current_user(access_token: str | None, google_email: str | None = 
 async def get_session_status(access_token: str | None, google_email: str | None = None) -> SessionUser | None:
     if not access_token and not google_email:
         return None
-    return await get_current_user(access_token, google_email)
+    user = await get_current_user(access_token, google_email)
+    await mark_presence(user.email, True)
+    return user
 
 
 async def sign_in(data: Credentials) -> Session:
@@ -416,7 +828,19 @@ async def sign_in(data: Credentials) -> Session:
     except ValidationError as error:
         raise HTTPException(502, "인증 서버의 로그인 응답이 올바르지 않습니다.") from error
     session.user = to_session_user(session.user.email)
+    await mark_presence(session.user.email, True)
     return session
+
+
+async def sign_out_user(access_token: str | None, google_email: str | None) -> SuccessResponse:
+    """로그아웃하면서 그 사람의 에이전트를 오프라인으로 바꾼다. 이미 끝난 세션이면 접속 표시는 건너뛴다."""
+    try:
+        user = await get_current_user(access_token, google_email)
+    except HTTPException:
+        user = None
+    if user is not None:
+        await mark_presence(user.email, False)
+    return await sign_out(access_token)
 
 
 async def sign_out(access_token: str | None) -> SuccessResponse:

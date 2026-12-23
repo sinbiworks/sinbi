@@ -102,3 +102,8 @@ class LoginService:
     @staticmethod
     def frontend_url() -> str:
         return _env("FRONTEND_URL")
+
+    @staticmethod
+    def after_login_url() -> str:
+        """구글 로그인 뒤에는 로그인 화면으로 보내 이메일 로그인과 같은 규칙(관리실·라운지·메인)으로 이동시킨다."""
+        return f"{LoginService.frontend_url().rstrip('/')}/login"

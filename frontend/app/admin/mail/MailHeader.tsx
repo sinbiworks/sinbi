@@ -2,12 +2,13 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 
-export type MailSection = "inbox" | "write" | "contacts";
+export type MailSection = "inbox" | "write" | "contacts" | "invite";
 
 const MAIL_LINKS: { id: MailSection; href: string; label: string }[] = [
   { id: "inbox", href: "/admin/mail", label: "메일 목록" },
   { id: "write", href: "/admin/mail/write", label: "메일 쓰기" },
   { id: "contacts", href: "/admin/mail/contacts", label: "주소록" },
+  { id: "invite", href: "/admin/mail/invite", label: "팀 초대" },
 ];
 
 // 메일 관리 화면 공통 머리글: 제목 옆에 메일 목록·메일 쓰기·주소록 이동 버튼을 둔다.

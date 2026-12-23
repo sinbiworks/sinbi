@@ -17,8 +17,24 @@ export function LoginForm() {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
 
+  // 관리자는 관리실로, 백엔드가 1팀 팀원으로 확인해 준 사람은 라운지로, 나머지는 메인으로 보낸다.
   useEffect(() => {
-    if (userEmail) router.replace(isAdmin ? "/admin" : "/");
+    if (!userEmail) return;
+    if (isAdmin) {
+      router.replace("/admin");
+      return;
+    }
+    let active = true;
+    api("/team-access")
+      .then(() => {
+        if (active) router.replace("/lounge");
+      })
+      .catch(() => {
+        if (active) router.replace("/");
+      });
+    return () => {
+      active = false;
+    };
   }, [router, userEmail, isAdmin]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {

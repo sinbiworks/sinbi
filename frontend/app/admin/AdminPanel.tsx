@@ -7,7 +7,9 @@ import type { ReactNode } from "react";
 import { api, ApiError } from "@/lib/api";
 import type { Inquiry, InquiryOverview } from "@/lib/api-contract";
 import { useSiteStore } from "@/components/SiteProvider";
+import { AgentSetup } from "@/components/AgentSetup";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { LoginForm } from "../login/LoginForm";
 import { AgentOffice } from "./AgentOffice";
 
@@ -113,9 +115,28 @@ function AdminContent({ userEmail }: { userEmail: string }) {
       <main className="flex min-w-0 flex-1 flex-col p-5 md:p-10">
         <header className="flex items-center justify-between gap-4">
           <h1 className="text-2xl font-bold tracking-tight whitespace-nowrap">{currentTitle}</h1>
-          <Button asChild variant="outline">
-            <Link href="/">메인으로</Link>
-          </Button>
+          <div className="flex gap-2">
+            <Dialog>
+              <DialogTrigger asChild>
+                <Button variant="outline">작업장 이동</Button>
+              </DialogTrigger>
+              <DialogContent className="max-h-[90dvh] overflow-y-auto p-6 sm:max-w-4xl">
+                <div>
+                  <DialogTitle className="text-lg font-bold">에이전트 설정</DialogTitle>
+                  <DialogDescription className="mt-1 text-sm text-muted-foreground">
+                    작업장에 데려갈 에이전트의 이름·역할·캐릭터를 정해 주세요.
+                  </DialogDescription>
+                </div>
+                <AgentSetup />
+              </DialogContent>
+            </Dialog>
+            <Button asChild variant="outline">
+              <Link href="/lounge">라운지 이동</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href="/">메인으로</Link>
+            </Button>
+          </div>
         </header>
 
         {(tab === "home" || tab === "inquiries") && !overview && (

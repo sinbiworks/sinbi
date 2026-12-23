@@ -1,0 +1,85 @@
+.lounge-inner {
+  position: relative;
+  max-width: 1200px;
+  margin-inline: auto;
+  padding: 1.25rem 1.5rem 4rem;
+}
+
+.lounge-home-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  border-radius: 999px;
+  background: rgb(255 250 241 / 85%);
+  padding: 0.4rem 0.9rem;
+  color: #1c2048;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.lounge-home-link:hover {
+  background: #fffaf1;
+}
+
+.lounge-heading {
+  margin: 2.5rem auto 1.5rem;
+  color: #fff;
+  text-align: center;
+  text-shadow: 0 2px 12px rgb(10 14 50 / 55%);
+}
+
+.lounge-eyebrow {
+  color: #ffe3a6;
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0.45em;
+  text-indent: 0.45em;
+}
+
+.lounge-heading h1 {
+  margin-top: 0.5rem;
+  font-size: clamp(2rem, 5vw, 3.25rem);
+  font-weight: 800;
+}
+
+.lounge-description {
+  margin-top: 0.75rem;
+  font-size: 1rem;
+  opacity: 0.9;
+}
+
+.lounge-room {
+  max-width: 1100px;
+  margin-inline: auto;
+  filter: drop-shadow(0 24px 40px rgb(10 14 50 / 45%));
+}
+
+.lounge-room-image {
+  width: 100%;
+  height: auto;
+}
+
+/* 방이 공중에 떠 있는 것처럼 천천히 오르내린다. */
+@keyframes lounge-float {
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lounge-room {
+    animation: lounge-float 6s ease-in-out infinite;
+  }
+}
+
+.lounge-panel {
+  max-width: 1100px;
+  margin: 2rem auto 0;
+  border-radius: 1.5rem;
+  background: color-mix(in oklab, var(--background) 92%, transparent);
+  padding: 1.5rem;
+  color: var(--foreground);
+  box-shadow: 0 16px 40px rgb(10 14 50 / 35%);
+  backdrop-filter: blur(12px);
+}
+

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSelectedLayoutSegment } from "next/navigation";
 import { useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
-import { LayoutDashboard, LogIn, LogOut, Menu, Moon, Sun } from "lucide-react";
+import { KeyRound, LayoutDashboard, LogIn, LogOut, Menu, Moon, Sun } from "lucide-react";
 import { SiteLauncher } from "./SiteLauncher";
 import { SiteLogo } from "./SiteLogo";
 import { useSiteStore } from "./SiteProvider";
@@ -99,6 +99,12 @@ export function SiteNavigation() {
                         </Link>
                       </DropdownMenuItem>
                     )}
+                    <DropdownMenuItem asChild className={MENU_ITEM_CLASS}>
+                      <Link href="/account/password">
+                        <KeyRound className="size-4 shrink-0" aria-hidden="true" />
+                        비밀번호 변경
+                      </Link>
+                    </DropdownMenuItem>
                     <DropdownMenuItem className={MENU_ITEM_CLASS} onSelect={() => void handleLogout()} disabled={loggingOut}>
                       <LogOut className="size-4 shrink-0" aria-hidden="true" />
                       로그아웃

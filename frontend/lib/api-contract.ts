@@ -1,3 +1,6 @@
+import { AGENT_CHARACTERS, TEAM_ROLES } from "./team-roles";
+import type { AgentCharacterId, TeamRoleId } from "./team-roles";
+
 type Credentials = { email: string; password: string };
 export type SessionUser = { email: string; is_admin: boolean };
 type SuccessResponse = { ok: true };
@@ -38,6 +41,29 @@ export type Student = {
 };
 
 export type StudentList = { students: Student[] };
+
+export type TeamInviteRequest = { student_ids: number[]; request_id: string };
+
+export type TeamInviteResult = { student_id: number; name: string; email: string; ok: boolean; message: string };
+
+export type TeamInviteResponse = { results: TeamInviteResult[] };
+
+export type PasswordChange = { current_password: string; new_password: string };
+
+export type TeamAccess = { name: string; team: string };
+
+export type WorkshopMember = {
+  name: string;
+  agent_name: string;
+  role: TeamRoleId;
+  character: AgentCharacterId;
+  is_me: boolean;
+  is_online: boolean;
+};
+
+export type WorkshopAgentRequest = { agent_name: string; role: TeamRoleId; character: AgentCharacterId };
+
+export type WorkshopRoleList = { members: WorkshopMember[]; gathered: boolean };
 
 export type AdminSendMail = {
   to: string;
@@ -176,6 +202,11 @@ type ApiRequests = {
   "/titanic/preprocess": TitanicPreprocessRequest;
   "/feature/upload": { files: FeatureUploadFile[] };
   "/seoul/allocation": AllocationSettingsRequest;
+  "/workshop/agent": WorkshopAgentRequest;
+  "/workshop/role": { role: TeamRoleId };
+  "/workshop/meeting": { gathered: boolean };
+  "/admin/team-invites": TeamInviteRequest;
+  "/account/password": PasswordChange;
 };
 
 export type ApiResponses = {
@@ -187,6 +218,13 @@ export type ApiResponses = {
   "/admin/inquiries/overview": InquiryOverview;
   "/admin/mails": AdminMailList;
   "/admin/students": StudentList;
+  "/team-access": TeamAccess;
+  "/workshop/agent": SuccessResponse;
+  "/workshop/role": SuccessResponse;
+  "/workshop/meeting": SuccessResponse;
+  "/admin/team-invites": TeamInviteResponse;
+  "/account/password": SuccessResponse;
+  "/workshop/roles": WorkshopRoleList;
   "/chat": { answer: string };
   "/contact-mail": SuccessResponse;
   "/send-email": SuccessResponse;
@@ -322,6 +360,23 @@ export const responseValidators: { [Path in ApiPath]: (value: unknown) => value 
       isRecord(student) && typeof student.id === "number" && typeof student.name === "string" &&
       typeof student.email === "string" && typeof student.team === "string" &&
       typeof student.role === "string" && isNullableString(student.last_login_at),
+    ),
+  "/team-access": (value): value is TeamAccess =>
+    isRecord(value) && typeof value.name === "string" && typeof value.team === "string",
+  "/workshop/agent": isSuccessResponse,
+  "/workshop/role": isSuccessResponse,
+  "/workshop/meeting": isSuccessResponse,
+  "/admin/team-invites": (value): value is TeamInviteResponse =>
+    isRecord(value) && Array.isArray(value.results) && value.results.every((result: unknown) =>
+      isRecord(result) && typeof result.student_id === "number" && typeof result.name === "string" &&
+      typeof result.email === "string" && typeof result.ok === "boolean" && typeof result.message === "string",
+    ),
+  "/account/password": isSuccessResponse,
+  "/workshop/roles": (value): value is WorkshopRoleList =>
+    isRecord(value) && typeof value.gathered === "boolean" && Array.isArray(value.members) && value.members.every((member: unknown) =>
+      isRecord(member) && typeof member.name === "string" && typeof member.agent_name === "string" &&
+      typeof member.is_me === "boolean" && typeof member.is_online === "boolean" && TEAM_ROLES.some((role) => role.id === member.role) &&
+      AGENT_CHARACTERS.some((character) => character.id === member.character),
     ),
   "/admin/inquiries/overview": (value): value is InquiryOverview =>
     isRecord(value) && isInquiryList(value.inquiries) &&

@@ -72,6 +72,14 @@ def google_email(naebiseo_google_session: str | None = Cookie(default=None)) -> 
     return LoginService.read_session(naebiseo_google_session).email if naebiseo_google_session else None
 
 
+def optional_google_email(naebiseo_google_session: str | None = Cookie(default=None)) -> str | None:
+    """로그아웃처럼 세션이 만료돼도 진행해야 하는 요청에서 쓴다. 읽을 수 없으면 None이다."""
+    try:
+        return google_email(naebiseo_google_session)
+    except HTTPException:
+        return None
+
+
 async def current_user(
     naebiseo_access: str | None = Cookie(default=None),
     email: str | None = Depends(google_email),
@@ -113,6 +121,41 @@ async def session_status(
     return await site_service.get_session_status(naebiseo_access, email)
 
 
+@router.get("/team-access")
+async def team_access(response: Response, user: site_service.SessionUser = Depends(current_user)) -> site_service.TeamAccess:
+    response.headers["Cache-Control"] = "no-store"
+    return await site_service.get_team_access(user)
+
+
+@router.post("/workshop/agent", dependencies=[Depends(require_frontend)])
+async def workshop_agent(
+    data: site_service.WorkshopAgentRequest, user: site_service.SessionUser = Depends(current_user),
+) -> site_service.SuccessResponse:
+    return await site_service.save_workshop_agent(user, data)
+
+
+@router.post("/workshop/role", dependencies=[Depends(require_frontend)])
+async def workshop_role(
+    data: site_service.WorkshopRoleRequest, user: site_service.SessionUser = Depends(current_user),
+) -> site_service.SuccessResponse:
+    return await site_service.change_workshop_role(user, data)
+
+
+@router.post("/workshop/meeting", dependencies=[Depends(require_frontend)])
+async def workshop_meeting(
+    data: site_service.WorkshopMeetingRequest, user: site_service.SessionUser = Depends(admin_user),
+) -> site_service.SuccessResponse:
+    return await site_service.set_workshop_meeting(user, data)
+
+
+@router.get("/workshop/roles")
+async def workshop_roles(
+    response: Response, user: site_service.SessionUser = Depends(current_user),
+) -> site_service.WorkshopRoleList:
+    response.headers["Cache-Control"] = "no-store"
+    return await site_service.list_workshop_roles(user)
+
+
 @router.get("/admin/inquiries", dependencies=[Depends(admin_user)])
 def inquiries() -> list[site_service.Inquiry]:
     return site_service.list_inquiries()
@@ -131,6 +174,18 @@ async def admin_mails() -> site_service.AdminMailList:
 @router.get("/admin/students", dependencies=[Depends(admin_user)])
 async def admin_students() -> site_service.StudentList:
     return await site_service.list_students()
+
+
+@router.post("/admin/team-invites", dependencies=[Depends(require_frontend), Depends(admin_user)])
+async def team_invites(data: site_service.TeamInviteRequest) -> site_service.TeamInviteResponse:
+    return await site_service.send_team_invites(data)
+
+
+@router.post("/account/password", dependencies=[Depends(require_frontend), Depends(current_user)])
+async def account_password(
+    data: site_service.PasswordChange, naebiseo_access: str | None = Cookie(default=None),
+) -> site_service.SuccessResponse:
+    return await site_service.change_password(naebiseo_access, data)
 
 
 async def inbound_secret(x_inbound_secret: str | None = Header(default=None)) -> None:
@@ -152,8 +207,9 @@ async def logout(
     request: Request,
     response: Response,
     naebiseo_access: str | None = Cookie(default=None),
+    email: str | None = Depends(optional_google_email),
 ) -> site_service.SuccessResponse:
-    result = await site_service.sign_out(naebiseo_access)
+    result = await site_service.sign_out_user(naebiseo_access, email)
     response.delete_cookie(COOKIE, httponly=True, samesite="lax", secure=is_https(request))
     response.delete_cookie(
         LoginService.SESSION_COOKIE, httponly=True, samesite="lax", secure=LoginService.cookie_secure(),
