@@ -663,7 +663,7 @@ def team_invite_text(name: str, email: str, password: str) -> str:
         "로그인하면 라운지로 바로 들어갑니다. 에이전트 이름과 역할, 캐릭터를 정하고 작업장 이동을 눌러 주세요.\n"
         "처음 로그인한 뒤에는 왼쪽 위 메뉴의 '비밀번호 변경'에서 비밀번호를 꼭 바꿔 주세요.\n\n"
         "이 비밀번호는 다른 사람에게 알려 주지 마세요.\n"
-        f"이 메일은 발신 전용입니다. 궁금한 점은 {TEAM_INVITE_CONTACT_NAME}에게 물어봐 주세요.\n"
+        f"궁금한 점은 이 메일에 답장하거나 {TEAM_INVITE_CONTACT_NAME}에게 물어봐 주세요.\n"
     )
 
 
@@ -708,8 +708,9 @@ async def send_team_invites(data: TeamInviteRequest) -> TeamInviteResponse:
         try:
             sent = resend.Emails.send(
                 {
-                    "from": os.getenv("CONTACT_FROM_EMAIL") or CONTACT_FROM_DEFAULT,
+                    "from": f"Sinbi <{CONTACT_TO_EMAIL}>",
                     "to": [email],
+                    "reply_to": CONTACT_TO_EMAIL,
                     "subject": "[Sinbi] 1팀 작업장 로그인 안내",
                     "text": team_invite_text(name, email, password),
                 },

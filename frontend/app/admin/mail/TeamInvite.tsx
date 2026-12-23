@@ -100,8 +100,8 @@ function TeamInviteContent() {
       <details className="rounded-xl border px-4 py-3 text-sm">
         <summary className="cursor-pointer font-semibold">메일 내용 미리보기</summary>
         <div className="mt-3 space-y-3 whitespace-pre-line text-muted-foreground">
-          <p className="font-semibold text-foreground">제목: [Sinbi] 1팀 작업장 로그인 안내</p>
-          <p>{"(이름)님, 안녕하세요.\n\n1팀 프로젝트 작업장에 초대합니다.\n\n로그인 주소: https://sinbiworks.com/login\n아이디: (팀원 이메일)\n임시 비밀번호: (사람마다 새로 만든 16자리)\n\n로그인하면 라운지로 바로 들어갑니다. 에이전트 이름과 역할, 캐릭터를 정하고 작업장 이동을 눌러 주세요.\n처음 로그인한 뒤에는 왼쪽 위 메뉴의 '비밀번호 변경'에서 비밀번호를 꼭 바꿔 주세요.\n\n이 비밀번호는 다른 사람에게 알려 주지 마세요.\n이 메일은 발신 전용입니다. 궁금한 점은 김경식에게 물어봐 주세요."}</p>
+          <p className="font-semibold text-foreground">보내는 사람: hello@sinbiworks.com · 제목: [Sinbi] 1팀 작업장 로그인 안내</p>
+          <p>{"(이름)님, 안녕하세요.\n\n1팀 프로젝트 작업장에 초대합니다.\n\n로그인 주소: https://sinbiworks.com/login\n아이디: (팀원 이메일)\n임시 비밀번호: (사람마다 새로 만든 16자리)\n\n로그인하면 라운지로 바로 들어갑니다. 에이전트 이름과 역할, 캐릭터를 정하고 작업장 이동을 눌러 주세요.\n처음 로그인한 뒤에는 왼쪽 위 메뉴의 '비밀번호 변경'에서 비밀번호를 꼭 바꿔 주세요.\n\n이 비밀번호는 다른 사람에게 알려 주지 마세요.\n궁금한 점은 이 메일에 답장하거나 김경식에게 물어봐 주세요."}</p>
         </div>
       </details>
 
