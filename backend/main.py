@@ -148,6 +148,18 @@ async def workshop_meeting(
     return await site_service.set_workshop_meeting(user, data)
 
 
+@router.post("/workshop/lounge-call", dependencies=[Depends(require_frontend)])
+async def workshop_lounge_call(user: site_service.SessionUser = Depends(current_user)) -> site_service.SuccessResponse:
+    return await site_service.call_lounge(user)
+
+
+@router.post("/workshop/position", dependencies=[Depends(require_frontend)])
+async def workshop_position(
+    data: site_service.WorkshopPositionRequest, user: site_service.SessionUser = Depends(current_user),
+) -> site_service.SuccessResponse:
+    return await site_service.save_workshop_position(user, data)
+
+
 @router.get("/workshop/roles")
 async def workshop_roles(
     response: Response, user: site_service.SessionUser = Depends(current_user),

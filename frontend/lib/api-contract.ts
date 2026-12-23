@@ -53,17 +53,23 @@ export type PasswordChange = { current_password: string; new_password: string };
 export type TeamAccess = { name: string; team: string };
 
 export type WorkshopMember = {
-  name: string;
   agent_name: string;
   role: TeamRoleId;
   character: AgentCharacterId;
   is_me: boolean;
   is_online: boolean;
+  lounge_position: RoomPosition | null;
+  workshop_position: RoomPosition | null;
 };
+
+// 라운지·작업장 그림(1672 × 941px) 기준 에이전트 발끝 위치와 상호작용 중인 물건 id.
+export type RoomPosition = { x: number; y: number; spot: string | null };
 
 export type WorkshopAgentRequest = { agent_name: string; role: TeamRoleId; character: AgentCharacterId };
 
-export type WorkshopRoleList = { members: WorkshopMember[]; gathered: boolean };
+export type LoungeCall = { id: string; agent_name: string; is_mine: boolean };
+
+export type WorkshopRoleList = { members: WorkshopMember[]; gathered: boolean; lounge_call: LoungeCall | null };
 
 export type AdminSendMail = {
   to: string;
@@ -204,7 +210,9 @@ type ApiRequests = {
   "/seoul/allocation": AllocationSettingsRequest;
   "/workshop/agent": WorkshopAgentRequest;
   "/workshop/role": { role: TeamRoleId };
+  "/workshop/position": RoomPosition & { room: "lounge" | "workshop" };
   "/workshop/meeting": { gathered: boolean };
+  "/workshop/lounge-call": Record<string, never>;
   "/admin/team-invites": TeamInviteRequest;
   "/account/password": PasswordChange;
 };
@@ -221,7 +229,9 @@ export type ApiResponses = {
   "/team-access": TeamAccess;
   "/workshop/agent": SuccessResponse;
   "/workshop/role": SuccessResponse;
+  "/workshop/position": SuccessResponse;
   "/workshop/meeting": SuccessResponse;
+  "/workshop/lounge-call": SuccessResponse;
   "/admin/team-invites": TeamInviteResponse;
   "/account/password": SuccessResponse;
   "/workshop/roles": WorkshopRoleList;
@@ -254,6 +264,10 @@ function isSessionUser(value: unknown): value is SessionUser {
   return isRecord(value) && typeof value.email === "string" && value.email.length > 0
     && typeof value.is_admin === "boolean";
 }
+
+const isRoomPosition = (value: unknown): value is RoomPosition | null =>
+  value === null ||
+  (isRecord(value) && typeof value.x === "number" && typeof value.y === "number" && (value.spot === null || typeof value.spot === "string"));
 
 function isSuccessResponse(value: unknown): value is SuccessResponse {
   return isRecord(value) && value.ok === true;
@@ -365,7 +379,9 @@ export const responseValidators: { [Path in ApiPath]: (value: unknown) => value 
     isRecord(value) && typeof value.name === "string" && typeof value.team === "string",
   "/workshop/agent": isSuccessResponse,
   "/workshop/role": isSuccessResponse,
+  "/workshop/position": isSuccessResponse,
   "/workshop/meeting": isSuccessResponse,
+  "/workshop/lounge-call": isSuccessResponse,
   "/admin/team-invites": (value): value is TeamInviteResponse =>
     isRecord(value) && Array.isArray(value.results) && value.results.every((result: unknown) =>
       isRecord(result) && typeof result.student_id === "number" && typeof result.name === "string" &&
@@ -373,9 +389,13 @@ export const responseValidators: { [Path in ApiPath]: (value: unknown) => value 
     ),
   "/account/password": isSuccessResponse,
   "/workshop/roles": (value): value is WorkshopRoleList =>
-    isRecord(value) && typeof value.gathered === "boolean" && Array.isArray(value.members) && value.members.every((member: unknown) =>
-      isRecord(member) && typeof member.name === "string" && typeof member.agent_name === "string" &&
+    isRecord(value) && typeof value.gathered === "boolean" &&
+    (value.lounge_call === null || (isRecord(value.lounge_call) && typeof value.lounge_call.id === "string" &&
+      typeof value.lounge_call.agent_name === "string" && typeof value.lounge_call.is_mine === "boolean")) &&
+    Array.isArray(value.members) && value.members.every((member: unknown) =>
+      isRecord(member) && typeof member.agent_name === "string" &&
       typeof member.is_me === "boolean" && typeof member.is_online === "boolean" && TEAM_ROLES.some((role) => role.id === member.role) &&
+      isRoomPosition(member.lounge_position) && isRoomPosition(member.workshop_position) &&
       AGENT_CHARACTERS.some((character) => character.id === member.character),
     ),
   "/admin/inquiries/overview": (value): value is InquiryOverview =>

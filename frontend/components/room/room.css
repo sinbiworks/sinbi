@@ -1,0 +1,31 @@
+/* 걸어가는 동안 에이전트가 통통 튀며 걷는다. */
+@keyframes room-agent-step {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  25% {
+    transform: translateY(-5%) rotate(-4deg);
+  }
+  75% {
+    transform: translateY(-5%) rotate(4deg);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .room-agent-walking .room-agent-sprite {
+    animation: room-agent-step 0.4s ease-in-out infinite;
+  }
+}
+
+@keyframes room-glow {
+  50% {
+    opacity: 0.75;
+  }
+}
+
+.room-glow {
+  background: radial-gradient(circle, rgb(255 214 120 / 70%) 0%, rgb(255 190 90 / 25%) 45%, transparent 70%);
+  mix-blend-mode: screen;
+  animation: room-glow 2.4s ease-in-out infinite;
+}
