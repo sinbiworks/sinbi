@@ -175,7 +175,7 @@ function AdminContent({ userEmail }: { userEmail: string }) {
         )}
 
         {tab === "agents" && <AgentOffice
-            onOpenAgent={(screen) => router.push(screen === "persona" ? "/admin/persona" : "/admin/mail")}
+            onOpenAgent={(screen) => router.push(`/admin/${screen}`)}
           />}
 
         {tab === "inquiries" && overview && (

@@ -1028,3 +1028,103 @@ def answer_question(data: Question) -> ChatAnswer:
 
 
 WorkshopRoleList.model_rebuild()
+
+
+# 게임 관리자 페이지의 루틴 지시문. 저장·수정·삭제만 하고, 실행하거나 예약하지 않는다.
+RoutineTitle = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+RoutineContent = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=5000)]
+
+
+class RoutineSave(BaseModel):
+    id: UUID4 | None = None
+    title: RoutineTitle
+    content: RoutineContent
+
+
+class RoutineDelete(BaseModel):
+    id: UUID4
+
+
+class Routine(BaseModel):
+    id: str
+    title: str
+    content: str
+    updated_at: str
+
+
+class RoutineList(BaseModel):
+    routines: list[Routine]
+
+
+async def list_routines() -> RoutineList:
+    """저장된 루틴을 최근에 고친 순서로 돌려준다."""
+    endpoint, headers = workshop_table_endpoint("admin_routines")
+    try:
+        async with httpx.AsyncClient(timeout=10) as client:
+            result = await client.get(
+                endpoint, headers=headers,
+                params={"select": "id,title,content,updated_at", "order": "updated_at.desc"},
+            )
+    except httpx.RequestError as error:
+        raise HTTPException(502, "루틴 저장소에 연결할 수 없습니다.") from error
+    if not result.is_success:
+        raise HTTPException(502, "루틴 목록 요청에 실패했습니다.")
+    try:
+        routines = [
+            Routine(
+                id=str(row["id"]), title=row["title"], content=row["content"],
+                updated_at=f"{datetime.fromisoformat(row['updated_at']).astimezone(KST):%Y.%m.%d %H:%M}",
+            )
+            for row in result.json()
+        ]
+    except (ValueError, KeyError, TypeError, ValidationError) as error:
+        raise HTTPException(502, "루틴 목록 형식이 올바르지 않습니다.") from error
+    return RoutineList(routines=routines)
+
+
+async def save_routine(data: RoutineSave) -> SuccessResponse:
+    """id가 없으면 새 루틴을 만들고, 있으면 그 루틴을 고친다. 고칠 루틴이 없으면 404를 돌려준다."""
+    endpoint, headers = workshop_table_endpoint("admin_routines")
+    row = {"title": data.title, "content": data.content, "updated_at": datetime.now(timezone.utc).isoformat()}
+    try:
+        async with httpx.AsyncClient(timeout=10) as client:
+            if data.id is None:
+                result = await client.post(endpoint, headers={**headers, "Prefer": "return=representation"}, json=row)
+            else:
+                result = await client.patch(
+                    endpoint, headers={**headers, "Prefer": "return=representation"},
+                    params={"id": f"eq.{data.id}", "select": "id"}, json=row,
+                )
+    except httpx.RequestError as error:
+        raise HTTPException(502, "루틴 저장소에 연결할 수 없습니다.") from error
+    if not result.is_success:
+        raise HTTPException(502, "루틴을 저장하지 못했습니다.")
+    try:
+        changed = len(result.json())
+    except (ValueError, TypeError) as error:
+        raise HTTPException(502, "루틴 저장 응답 형식이 올바르지 않습니다.") from error
+    if changed == 0:
+        raise HTTPException(404, "고칠 루틴을 찾을 수 없습니다.")
+    return SuccessResponse(ok=True)
+
+
+async def delete_routine(data: RoutineDelete) -> SuccessResponse:
+    """루틴을 지운다. 지울 루틴이 없으면 404를 돌려준다."""
+    endpoint, headers = workshop_table_endpoint("admin_routines")
+    try:
+        async with httpx.AsyncClient(timeout=10) as client:
+            result = await client.delete(
+                endpoint, headers={**headers, "Prefer": "return=representation"},
+                params={"id": f"eq.{data.id}", "select": "id"},
+            )
+    except httpx.RequestError as error:
+        raise HTTPException(502, "루틴 저장소에 연결할 수 없습니다.") from error
+    if not result.is_success:
+        raise HTTPException(502, "루틴을 지우지 못했습니다.")
+    try:
+        changed = len(result.json())
+    except (ValueError, TypeError) as error:
+        raise HTTPException(502, "루틴 삭제 응답 형식이 올바르지 않습니다.") from error
+    if changed == 0:
+        raise HTTPException(404, "지울 루틴을 찾을 수 없습니다.")
+    return SuccessResponse(ok=True)

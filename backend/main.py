@@ -188,6 +188,22 @@ async def admin_students() -> site_service.StudentList:
     return await site_service.list_students()
 
 
+@router.get("/admin/routines", dependencies=[Depends(admin_user)])
+async def admin_routines(response: Response) -> site_service.RoutineList:
+    response.headers["Cache-Control"] = "no-store"
+    return await site_service.list_routines()
+
+
+@router.post("/admin/routines/save", dependencies=[Depends(require_frontend), Depends(admin_user)])
+async def admin_routine_save(data: site_service.RoutineSave) -> site_service.SuccessResponse:
+    return await site_service.save_routine(data)
+
+
+@router.post("/admin/routines/delete", dependencies=[Depends(require_frontend), Depends(admin_user)])
+async def admin_routine_delete(data: site_service.RoutineDelete) -> site_service.SuccessResponse:
+    return await site_service.delete_routine(data)
+
+
 @router.post("/admin/team-invites", dependencies=[Depends(require_frontend), Depends(admin_user)])
 async def team_invites(data: site_service.TeamInviteRequest) -> site_service.TeamInviteResponse:
     return await site_service.send_team_invites(data)

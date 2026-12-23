@@ -5,7 +5,7 @@ import { useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 
 export type AgentStatus = "idle" | "working" | "syncing" | "resting";
-export type AgentScreen = "mail" | "persona";
+export type AgentScreen = "mail" | "persona" | "game";
 
 export type OfficeAgent = {
   id: string;
@@ -46,6 +46,11 @@ const INITIAL_AGENTS: OfficeAgent[] = [
     room: "동쪽 업무실", seat: "E1", image: "/admin/hq/sinbi-saju.webp", color: "#8fd3b6",
     x: 1085, y: 470, size: 120, status: "working", screen: "persona",
   },
+  {
+    id: "game", name: "픽셀", title: "게임 관리자", role: "개발 보고 등 루틴 지시문 저장",
+    room: "서쪽 업무실", seat: "W1", image: "/admin/hq/sinbi-game-developer.webp", color: "#b9a4ff",
+    x: 585, y: 470, size: 120, status: "working", screen: "game",
+  },
 ];
 
 // 신비는 좌석을 쓰지 않는 총괄 마스코트로, 위쪽 총괄실 책상 앞에 선다.
@@ -63,6 +68,7 @@ export function AgentOffice({ onOpenAgent }: { onOpenAgent: (screen: AgentScreen
   const [agents, setAgents] = useState<OfficeAgent[]>(INITIAL_AGENTS);
   const [selectedId, setSelectedId] = useState<string>(INITIAL_AGENTS[0]?.id ?? "");
   const [logs, setLogs] = useState<string[]>([
+    "게임 관리자(픽셀)가 서쪽 업무실 W1에 출근했습니다.",
     "사주 관리자(명운)가 동쪽 업무실 E1에 출근했습니다.",
     "메일 관리자(천왕성)가 안내 데스크 R1에 출근했습니다.",
   ]);

@@ -31,6 +31,11 @@ export type AdminMail = {
 
 export type AdminMailList = { mails: AdminMail[] };
 
+// 게임 관리자 페이지에 저장한 루틴 지시문. 저장만 하고 실행하지 않는다.
+export type Routine = { id: string; title: string; content: string; updated_at: string };
+export type RoutineList = { routines: Routine[] };
+export type RoutineSave = { id: string | null; title: string; content: string };
+
 export type Student = {
   id: number;
   name: string;
@@ -210,6 +215,8 @@ type ApiRequests = {
   "/seoul/allocation": AllocationSettingsRequest;
   "/workshop/agent": WorkshopAgentRequest;
   "/workshop/role": { role: TeamRoleId };
+  "/admin/routines/save": RoutineSave;
+  "/admin/routines/delete": { id: string };
   "/workshop/position": RoomPosition & { room: "lounge" | "workshop" };
   "/workshop/meeting": { gathered: boolean };
   "/workshop/lounge-call": Record<string, never>;
@@ -226,6 +233,9 @@ export type ApiResponses = {
   "/admin/inquiries/overview": InquiryOverview;
   "/admin/mails": AdminMailList;
   "/admin/students": StudentList;
+  "/admin/routines": RoutineList;
+  "/admin/routines/save": SuccessResponse;
+  "/admin/routines/delete": SuccessResponse;
   "/team-access": TeamAccess;
   "/workshop/agent": SuccessResponse;
   "/workshop/role": SuccessResponse;
@@ -369,6 +379,13 @@ export const responseValidators: { [Path in ApiPath]: (value: unknown) => value 
       isRecord(mail) && typeof mail.id === "string" && typeof mail.subject === "string" &&
       typeof mail.from_email === "string" && typeof mail.received_at === "string",
     ),
+  "/admin/routines": (value): value is RoutineList =>
+    isRecord(value) && Array.isArray(value.routines) && value.routines.every((routine: unknown) =>
+      isRecord(routine) && typeof routine.id === "string" && typeof routine.title === "string" &&
+      typeof routine.content === "string" && typeof routine.updated_at === "string",
+    ),
+  "/admin/routines/save": isSuccessResponse,
+  "/admin/routines/delete": isSuccessResponse,
   "/admin/students": (value): value is StudentList =>
     isRecord(value) && Array.isArray(value.students) && value.students.every((student: unknown) =>
       isRecord(student) && typeof student.id === "number" && typeof student.name === "string" &&
