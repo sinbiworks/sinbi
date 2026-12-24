@@ -1,8 +1,8 @@
 import statistics
 
 import pandas as pd
-from fastapi import HTTPException
 
+from ...domain.titanic_error import TitanicError
 from ..ports.titanic_input_port import PreprocessUseCase
 from .extract_interactor import FEATURE_DEFINITIONS, ExtractInteractor
 
@@ -47,7 +47,7 @@ class PreprocessInteractor(PreprocessUseCase):
                 keep_rows &= original[name].isna() | original[name].between(low, high)
         frame = original[keep_rows].reset_index(drop=True)
         if frame.empty:
-            raise HTTPException(422, "선택한 처리로 남는 행이 없습니다. 결측 행 삭제·이상치 제거를 줄여 주세요.")
+            raise TitanicError("unprocessable", "선택한 처리로 남는 행이 없습니다. 결측 행 삭제·이상치 제거를 줄여 주세요.")
 
         result_columns: list[pd.Series] = [frame[TARGET_COLUMN]]
         feature_results = []
@@ -92,18 +92,18 @@ class PreprocessInteractor(PreprocessUseCase):
     def _validate(selections: list[tuple[str, str]], summaries: dict[str, dict]) -> None:
         names = [name for name, _ in selections]
         if not names:
-            raise HTTPException(422, "사용할 피처를 하나 이상 선택해 주세요.")
+            raise TitanicError("unprocessable", "사용할 피처를 하나 이상 선택해 주세요.")
         if len(set(names)) != len(names):
-            raise HTTPException(422, "같은 피처가 두 번 들어 있습니다.")
+            raise TitanicError("unprocessable", "같은 피처가 두 번 들어 있습니다.")
         for name, handling in selections:
             summary = summaries[name]
             label = f"{summary['label']}({name})"
             if handling in NUMERIC_HANDLINGS and summary["data_type"] == "string":
-                raise HTTPException(422, f"{label}: 문자열 피처에는 이 처리 방법을 쓸 수 없습니다.")
+                raise TitanicError("unprocessable", f"{label}: 문자열 피처에는 이 처리 방법을 쓸 수 없습니다.")
             if handling in STRING_HANDLINGS and summary["data_type"] != "string":
-                raise HTTPException(422, f"{label}: 숫자 피처에는 이 처리 방법을 쓸 수 없습니다.")
+                raise TitanicError("unprocessable", f"{label}: 숫자 피처에는 이 처리 방법을 쓸 수 없습니다.")
             if handling == "extract" and name not in EXTRACTED_FEATURES:
-                raise HTTPException(422, f"{label}: 추출할 파생 피처가 없습니다. 이름·객실 번호·승선권 번호만 추출할 수 있습니다.")
+                raise TitanicError("unprocessable", f"{label}: 추출할 파생 피처가 없습니다. 이름·객실 번호·승선권 번호만 추출할 수 있습니다.")
 
     @staticmethod
     def _load_frame(summaries: dict[str, dict]) -> pd.DataFrame:
@@ -147,12 +147,12 @@ class PreprocessInteractor(PreprocessUseCase):
             try:
                 bins = pd.qcut(series, BIN_COUNT, labels=False, duplicates="drop")
             except ValueError as error:
-                raise HTTPException(422, f"{LABELS[name]}({name}): 값이 한 가지뿐이라 구간화할 수 없습니다.") from error
+                raise TitanicError("unprocessable", f"{LABELS[name]}({name}): 값이 한 가지뿐이라 구간화할 수 없습니다.") from error
             return [bins.astype("Int64")]
         if handling == "standardize":
             deviation = series.std(ddof=0)
             if not deviation:
-                raise HTTPException(422, f"{LABELS[name]}({name}): 값이 모두 같아 표준화할 수 없습니다.")
+                raise TitanicError("unprocessable", f"{LABELS[name]}({name}): 값이 모두 같아 표준화할 수 없습니다.")
             return [((series - series.mean()) / deviation).round(4)]
         if handling == "label_encode":
             categories = sorted(series.dropna().unique())
@@ -161,7 +161,7 @@ class PreprocessInteractor(PreprocessUseCase):
             return [column for _, column in pd.get_dummies(series, prefix=name, dtype=int).items()]
         if handling == "extract":
             return [PreprocessInteractor._extract(name, series)]
-        raise HTTPException(422, f"알 수 없는 처리 방법입니다: {handling}")
+        raise TitanicError("unprocessable", f"알 수 없는 처리 방법입니다: {handling}")
 
     @staticmethod
     def _extract(name: str, series: pd.Series) -> pd.Series:

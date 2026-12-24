@@ -1,9 +1,8 @@
 from pathlib import Path
 
 import pandas as pd
-from fastapi import HTTPException
 
-from ...adapter.inbound.api.v1.schema.cctv_schema import CctvCreateRequest, CctvDistrictCount
+from ..ports.seoul_repository_port import SeoulRepositoryPort
 
 DERIVED_CCTV_CSV_PATH = Path(__file__).resolve().parents[2] / "data" / "derived_data" / "_cctv.csv"
 
@@ -17,21 +16,19 @@ class CctvInteractor:
         return {"title": "Cctv", "item_count": 0}
 
     @staticmethod
-    def create(data: CctvCreateRequest) -> dict[str, str]:
-        name = data.name.strip()
+    def create(name: str) -> dict[str, str]:
+        """이름이 비어 있으면 ValueError를 올린다. 라우터가 422로 바꾼다."""
+        name = name.strip()
         if not name:
-            raise HTTPException(422, "이름을 입력해 주세요.")
-        # TODO: 저장 로직을 구현한다. 실패하면 성공으로 응답하지 말고 HTTPException을 올린다.
+            raise ValueError("이름을 입력해 주세요.")
+        # TODO: 저장 로직을 구현한다. 실패하면 성공으로 응답하지 말고 예외를 올린다.
         return {"name": name}
 
     @staticmethod
-    def save_district_csv(path: Path = DERIVED_CCTV_CSV_PATH) -> Path:
+    def save_district_csv(repository: SeoulRepositoryPort, path: Path = DERIVED_CCTV_CSV_PATH) -> Path:
         """cctv.xlsx의 2025년 구별 CCTV 수(계 행 제외)를 _cctv.csv로 저장한다."""
-        rows = CctvDistrictCount.load_2025()
+        rows = repository.load_cctv_rows()
         path.parent.mkdir(parents=True, exist_ok=True)
-        pd.DataFrame([row.model_dump() for row in rows]).to_csv(path, index=False, encoding="utf-8-sig")
+        pd.DataFrame(rows).to_csv(path, index=False, encoding="utf-8-sig")
         return path
 
-
-if __name__ == "__main__":
-    print(f"저장 완료: {CctvInteractor.save_district_csv()}")

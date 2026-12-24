@@ -1,6 +1,7 @@
 from fastapi import APIRouter, HTTPException
 
 from ..schema.cctv_schema import AllocationOptimizationResponse, AllocationSettingsRequest
+from ......use_cases.dtos.seoul_input_dto import AllocationSettingsDto
 from ......use_cases.interactors.seoul_interactor import SeoulInteractor
 
 router = APIRouter(prefix="/seoul")
@@ -9,7 +10,8 @@ router = APIRouter(prefix="/seoul")
 @router.post("/allocation")
 def optimize_allocation(data: AllocationSettingsRequest) -> AllocationOptimizationResponse:
     try:
-        return AllocationOptimizationResponse(**SeoulInteractor.optimize_arrest_rate(data))
+        settings = AllocationSettingsDto(**data.model_dump())
+        return AllocationOptimizationResponse(**SeoulInteractor.optimize_arrest_rate(settings))
     except ValueError as error:
         raise HTTPException(422, str(error)) from error
     except (OSError, KeyError) as error:

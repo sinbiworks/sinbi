@@ -3,8 +3,7 @@ import statistics
 from math import isfinite
 from pathlib import Path
 
-from fastapi import HTTPException
-
+from ...domain.titanic_error import TitanicError
 from ..ports.titanic_input_port import ExtractUseCase
 
 
@@ -43,20 +42,20 @@ class ExtractInteractor(ExtractUseCase):
                 reader.fieldnames = [CSV_COLUMN_RENAMES.get(column, column) for column in (reader.fieldnames or [])]
                 missing_columns = [column for column in required_columns if column not in (reader.fieldnames or [])]
                 if missing_columns:
-                    raise HTTPException(500, f"{filename}에 필요한 열이 없습니다: {', '.join(missing_columns)}")
+                    raise TitanicError("failed", f"{filename}에 필요한 열이 없습니다: {', '.join(missing_columns)}")
                 # 열 개수가 모자란 행은 값이 None이 되므로 빈 문자열로 맞춘다.
                 rows = [{column: (row.get(column) or "") for column in required_columns} for row in reader]
         except FileNotFoundError as error:
-            raise HTTPException(500, f"{filename} 파일을 찾을 수 없습니다.") from error
+            raise TitanicError("failed", f"{filename} 파일을 찾을 수 없습니다.") from error
         except (OSError, UnicodeDecodeError, csv.Error) as error:
-            raise HTTPException(500, f"{filename} 파일을 읽을 수 없습니다.") from error
+            raise TitanicError("failed", f"{filename} 파일을 읽을 수 없습니다.") from error
         return rows
 
     @staticmethod
     def extract_train_data() -> list[dict[str, str]]:
         train_data = ExtractInteractor.read_csv("train.csv", TRAIN_COLUMNS)
         if not train_data:
-            raise HTTPException(500, "train.csv에 학습 데이터가 없습니다.")
+            raise TitanicError("failed", "train.csv에 학습 데이터가 없습니다.")
 
         print(f"학습 데이터 {len(train_data)}행")
         return train_data

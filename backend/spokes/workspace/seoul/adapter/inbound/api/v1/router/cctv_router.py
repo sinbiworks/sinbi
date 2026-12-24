@@ -27,4 +27,7 @@ def get_crime_map() -> CrimeMap:
 
 @router.post("")
 def create_cctv(data: CctvCreateRequest) -> CctvCreateResponse:
-    return CctvCreateResponse(**CctvInteractor.create(data))
+    try:
+        return CctvCreateResponse(**CctvInteractor.create(data.name))
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from error

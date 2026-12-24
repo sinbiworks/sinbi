@@ -1,7 +1,7 @@
 import pandas as pd
 
 from ...domain.entities.allocation_request import AllocationRequest
-from ...adapter.inbound.api.v1.schema.cctv_schema import AllocationSettingsRequest
+from ..dtos.seoul_input_dto import AllocationSettingsDto
 from .merge_interactor import MERGE_CSV_PATH
 
 
@@ -10,7 +10,7 @@ class AllocationInteractor:
         pass
 
     @staticmethod
-    def to_allocation_request(settings: AllocationSettingsRequest) -> AllocationRequest:
+    def to_allocation_request(settings: AllocationSettingsDto) -> AllocationRequest:
         """요청 본문의 값을 AllocationRequest 프로퍼티로 옮긴다."""
         allocation_request = AllocationRequest()
         allocation_request.year = settings.year
@@ -21,7 +21,7 @@ class AllocationInteractor:
         return allocation_request
 
     @staticmethod
-    def check_settings(settings: AllocationSettingsRequest) -> dict:
+    def check_settings(settings: AllocationSettingsDto) -> dict:
         """구별 최소·최대 한도로 설치 목표를 채울 수 있는지 확인한다. 맞지 않으면 ValueError."""
         allocation_request = AllocationInteractor.to_allocation_request(settings)
         district_count = len(pd.read_csv(MERGE_CSV_PATH, encoding="utf-8-sig"))

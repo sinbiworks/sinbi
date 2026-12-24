@@ -3,7 +3,7 @@ import heapq
 import pandas as pd
 
 from ...domain.entities.allocation_builder import AllocationBuilder
-from ...adapter.inbound.api.v1.schema.cctv_schema import AllocationSettingsRequest
+from ..dtos.seoul_input_dto import AllocationSettingsDto
 from ...domain.entities.seoul_entity import SeoulEntity
 from .allocation_interactor import AllocationInteractor
 from .merge_interactor import MERGE_CSV_PATH
@@ -55,7 +55,7 @@ class SeoulInteractor:
         )
 
     @staticmethod
-    def optimize_arrest_rate(settings: AllocationSettingsRequest) -> dict:
+    def optimize_arrest_rate(settings: AllocationSettingsDto) -> dict:
         """조건을 검증한 뒤 전체 검거율이 가장 높아지는 구별 배분 대수를 계산한다."""
         AllocationInteractor.check_settings(settings)
         allocation_request = AllocationInteractor.to_allocation_request(settings)
