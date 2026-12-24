@@ -2,8 +2,16 @@ from pydantic import ValidationError
 
 from ......domain.vos.room_position_vo import RoomPositionVo
 from ......domain.workshop_error import WorkshopError
-from ......use_cases.dtos.workshop_output_dto import TeamAccessOutputDto, WorkshopOutputDto
-from ..schema.workshop_schema import LoungeCall, RoomPosition, TeamAccess, WorkshopMember, WorkshopRoleList
+from ......use_cases.dtos.workshop_output_dto import MessageListOutputDto, TeamAccessOutputDto, WorkshopOutputDto
+from ..schema.workshop_schema import (
+    LoungeCall,
+    RoomPosition,
+    TeamAccess,
+    WorkshopMember,
+    WorkshopMessage,
+    WorkshopMessageList,
+    WorkshopRoleList,
+)
 
 
 class WorkshopPresenter:
@@ -40,4 +48,18 @@ class WorkshopPresenter:
             members=members, gathered=output.gathered,
             lounge_call=LoungeCall(id=lounge_call.id, agent_name=lounge_call.agent_name, is_mine=lounge_call.is_mine)
             if lounge_call else None,
+            chat_open=output.chat_open,
+        )
+
+    @staticmethod
+    def message_list(output: MessageListOutputDto) -> WorkshopMessageList:
+        return WorkshopMessageList(
+            chat_open=output.chat_open,
+            messages=[
+                WorkshopMessage(
+                    id=message.id, agent_name=message.agent_name, body=message.body,
+                    is_mine=message.is_mine, created_at=message.created_at,
+                )
+                for message in output.messages
+            ],
         )

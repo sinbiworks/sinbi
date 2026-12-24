@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints
@@ -71,3 +72,23 @@ class WorkshopRoleList(BaseModel):
     members: list[WorkshopMember]
     gathered: bool
     lounge_call: LoungeCall | None
+    chat_open: bool
+
+
+class WorkshopMessageRequest(BaseModel):
+    body: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=WorkshopConstants.CHAT_MESSAGE_MAX_LENGTH),
+    ]
+
+
+class WorkshopMessage(BaseModel):
+    id: str
+    agent_name: str
+    body: str
+    is_mine: bool
+    created_at: datetime
+
+
+class WorkshopMessageList(BaseModel):
+    chat_open: bool
+    messages: list[WorkshopMessage]

@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 
 from ..dtos.workshop_input_dto import AgentSettingInputDto, PositionInputDto, WorkshopInputDto
-from ..dtos.workshop_output_dto import TeamAccessOutputDto, WorkshopOutputDto
+from ..dtos.workshop_output_dto import MessageListOutputDto, TeamAccessOutputDto, WorkshopOutputDto
 
 
 class WorkshopInputPort(ABC):
@@ -30,3 +30,9 @@ class WorkshopInputPort(ABC):
 
     @abstractmethod
     async def list_team(self, user: WorkshopInputDto) -> WorkshopOutputDto: ...
+
+    @abstractmethod
+    async def list_messages(self, user: WorkshopInputDto) -> MessageListOutputDto: ...
+
+    @abstractmethod
+    async def send_message(self, user: WorkshopInputDto, body: str) -> None: ...

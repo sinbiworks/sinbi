@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Armchair, KeyRound, LogOut, RefreshCw, Users } from "lucide-react";
+import { Armchair, KeyRound, LogOut, MessageCircle, RefreshCw, Users } from "lucide-react";
 import { api } from "@/lib/api";
 import type { LoungeCall, RoomPosition, WorkshopMember, WorkshopRoleList } from "@/lib/api-contract";
 import { TEAM_ROLES } from "@/lib/team-roles";
@@ -14,6 +14,7 @@ import { RoomHotspots, WalkingAgent, agentKeys, toRoomPoint, useAgentMover } fro
 import { useSiteStore } from "@/components/SiteProvider";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { WorkshopChat } from "./WorkshopChat";
 
 // 작업장 그림(원본 1672 × 941px)에서 캐릭터 그림 아래쪽 빈 여백을 잘라 발끝을 맞추는 비율.
 const SPRITE = { size: 158, footRatio: 134 / 158 };
@@ -107,6 +108,7 @@ export function WorkshopDesk() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [gathered, setGathered] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
   const [meetingPending, setMeetingPending] = useState(false);
   const [loungeCall, setLoungeCall] = useState<LoungeCall | null>(null);
   const [dismissedCallId, setDismissedCallId] = useState<string | null>(null);
@@ -118,7 +120,17 @@ export function WorkshopDesk() {
     setMembers(result.members);
     setGathered(result.gathered);
     setLoungeCall(result.lounge_call);
+    setChatOpen(result.chat_open);
   }, []);
+
+  // 자리를 옮기거나 모임 상태를 바꾼 뒤 원탁 채팅이 열렸는지 바로 확인한다. 실패하면 다음 자동 갱신을 기다린다.
+  const refreshQuietly = useCallback(() => {
+    api("/workshop/roles")
+      .then((result) => {
+        if (!busyRef.current) applyResult(result);
+      })
+      .catch(() => undefined);
+  }, [applyResult]);
 
   const loadMembers = useCallback(async () => {
     setLoading(true);
@@ -170,6 +182,7 @@ export function WorkshopDesk() {
     try {
       await api("/workshop/meeting", { gathered: next });
       setGathered(next);
+      refreshQuietly();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "모임 상태를 바꾸지 못했습니다.");
     } finally {
@@ -219,6 +232,8 @@ export function WorkshopDesk() {
     try {
       await api("/workshop/position", { room: "workshop", ...target });
       if (nextRole !== me.role) await api("/workshop/role", { role: nextRole });
+      busyRef.current = false;
+      refreshQuietly();
     } catch (reason) {
       setMembers(previous);
       setError(reason instanceof Error ? reason.message : "에이전트를 옮기지 못했습니다.");
@@ -364,6 +379,17 @@ export function WorkshopDesk() {
           />
         ))}
       </div>
+
+      {chatOpen ? (
+        <WorkshopChat onClosed={refreshQuietly} />
+      ) : (
+        me && (
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <MessageCircle className="size-4 shrink-0" aria-hidden="true" />
+            접속한 팀원이 모두 가운데 원탁 의자에 앉거나 관리자가 모으면 원탁 채팅이 열려요.
+          </p>
+        )
+      )}
 
       {present && (
         <section aria-labelledby="team-roles-title">

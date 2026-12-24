@@ -13,6 +13,8 @@ from ..schema.workshop_schema import (
     TeamAccess,
     WorkshopAgentRequest,
     WorkshopMeetingRequest,
+    WorkshopMessageList,
+    WorkshopMessageRequest,
     WorkshopPositionRequest,
     WorkshopRoleList,
     WorkshopRoleRequest,
@@ -102,6 +104,23 @@ async def workshop_position(
 ) -> WorkshopSuccessResponse:
     position = PositionInputDto(room=data.room, position=RoomPositionVo(x=data.x, y=data.y, spot=data.spot))
     await run(workshop_interactor().save_position(caller(user), position))
+    return WorkshopSuccessResponse(ok=True)
+
+
+@router.get("/workshop/messages")
+async def workshop_messages(
+    response: Response, user: SessionUser = Depends(current_user),
+) -> WorkshopMessageList:
+    response.headers["Cache-Control"] = "no-store"
+    output = await run(workshop_interactor().list_messages(caller(user)))
+    return WorkshopPresenter.message_list(output)
+
+
+@router.post("/workshop/messages/send", dependencies=[Depends(require_frontend)])
+async def workshop_send_message(
+    data: WorkshopMessageRequest, user: SessionUser = Depends(current_user),
+) -> WorkshopSuccessResponse:
+    await run(workshop_interactor().send_message(caller(user), data.body))
     return WorkshopSuccessResponse(ok=True)
 
 

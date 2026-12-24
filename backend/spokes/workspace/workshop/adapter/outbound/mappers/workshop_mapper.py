@@ -3,6 +3,7 @@ from datetime import datetime
 from ....domain.entities.team_member_entity import TeamMemberEntity
 from ....domain.entities.workshop_entity import WorkshopEntity
 from ....domain.entities.workshop_meeting_entity import WorkshopMeetingEntity
+from ....domain.entities.workshop_message_entity import WorkshopMessageEntity
 from ....domain.vos.room_position_vo import RoomPositionVo
 
 
@@ -50,6 +51,16 @@ class WorkshopMapper:
             lounge_call_email=str(row["lounge_call_email"]) if row["lounge_call_email"] is not None else None,
             lounge_call_agent=str(row["lounge_call_agent"]) if row["lounge_call_agent"] is not None else None,
             lounge_call_at=WorkshopMapper.to_datetime(row["lounge_call_at"]) if row["lounge_call_at"] else None,
+        )
+
+    @staticmethod
+    def to_message(row: dict[str, object]) -> WorkshopMessageEntity:
+        created_at = row["created_at"]
+        if not isinstance(created_at, str):
+            raise TypeError("created_at")
+        return WorkshopMessageEntity(
+            id=str(row["id"]), email=str(row["email"]), agent_name=str(row["agent_name"]),
+            body=str(row["body"]), created_at=datetime.fromisoformat(created_at),
         )
 
     @staticmethod

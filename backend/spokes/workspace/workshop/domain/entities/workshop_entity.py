@@ -23,3 +23,7 @@ class WorkshopEntity:
         if not self.online or self.last_seen_at is None:
             return False
         return now - self.last_seen_at <= WorkshopConstants.PRESENCE_TIMEOUT
+
+    def is_at_meeting_table(self) -> bool:
+        """작업장 가운데 원탁 의자에 앉아 있으면 True다."""
+        return self.workshop_position is not None and self.workshop_position.spot in WorkshopConstants.MEETING_SPOTS

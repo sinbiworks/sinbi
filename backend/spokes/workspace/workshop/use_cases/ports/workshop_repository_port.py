@@ -4,6 +4,7 @@ from datetime import datetime
 from ...domain.entities.team_member_entity import TeamMemberEntity
 from ...domain.entities.workshop_entity import WorkshopEntity
 from ...domain.entities.workshop_meeting_entity import WorkshopMeetingEntity
+from ...domain.entities.workshop_message_entity import WorkshopMessageEntity
 from ...domain.vos.room_position_vo import RoomPositionVo
 
 
@@ -46,3 +47,10 @@ class WorkshopRepositoryPort(ABC):
 
     @abstractmethod
     async def save_lounge_call(self, team: str, call_id: str, email: str, agent_name: str, now: datetime) -> None: ...
+
+    @abstractmethod
+    async def list_messages(self, team: str, limit: int) -> list[WorkshopMessageEntity]:
+        """팀의 최근 메시지를 오래된 것부터 돌려준다."""
+
+    @abstractmethod
+    async def save_message(self, team: str, email: str, agent_name: str, body: str, now: datetime) -> None: ...

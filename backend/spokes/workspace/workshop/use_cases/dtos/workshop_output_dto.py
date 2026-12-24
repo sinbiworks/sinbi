@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from datetime import datetime
 
 from ...domain.vos.room_position_vo import RoomPositionVo
 
@@ -36,3 +37,23 @@ class WorkshopOutputDto:
     members: list[MemberOutputDto]
     gathered: bool
     lounge_call: LoungeCallOutputDto | None
+    chat_open: bool
+
+
+@dataclass(frozen=True)
+class MessageOutputDto:
+    """화면에 보여 줄 채팅 메시지. 이메일은 담지 않는다."""
+
+    id: str
+    agent_name: str
+    body: str
+    is_mine: bool
+    created_at: datetime
+
+
+@dataclass(frozen=True)
+class MessageListOutputDto:
+    """원탁 채팅 상태. 채팅이 닫혀 있으면 메시지는 비어 있다."""
+
+    chat_open: bool
+    messages: list[MessageOutputDto]

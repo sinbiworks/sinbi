@@ -1,14 +1,24 @@
 from datetime import datetime, timezone
 from uuid import uuid4
 
+from ...domain.constants.workshop_constants import WorkshopConstants
 from ...domain.entities.team_member_entity import TeamMemberEntity
+from ...domain.entities.workshop_meeting_entity import WorkshopMeetingEntity
 from ...domain.workshop_error import WorkshopError
 from ..dtos.workshop_input_dto import AgentSettingInputDto, PositionInputDto, WorkshopInputDto
-from ..dtos.workshop_output_dto import LoungeCallOutputDto, MemberOutputDto, TeamAccessOutputDto, WorkshopOutputDto
+from ..dtos.workshop_output_dto import (
+    LoungeCallOutputDto,
+    MemberOutputDto,
+    MessageListOutputDto,
+    MessageOutputDto,
+    TeamAccessOutputDto,
+    WorkshopOutputDto,
+)
 from ..ports.workshop_input_port import WorkshopInputPort
 from ..ports.workshop_repository_port import WorkshopRepositoryPort
 
 NO_AGENT = "에이전트를 먼저 설정해 주세요."
+CHAT_CLOSED = "접속한 팀원이 모두 원탁에 모이면 채팅할 수 있어요."
 
 
 def normalize_email(email: str) -> str:
@@ -91,12 +101,46 @@ class WorkshopInteractor(WorkshopInputPort):
             for agent in agents
         ]
         meeting = await self.repository.find_meeting(member.team)
-        if meeting is None:
-            return WorkshopOutputDto(members=members, gathered=False, lounge_call=None)
+        gathered = meeting.gathered if meeting else False
+        chat_open = WorkshopMeetingEntity.is_chat_open(gathered, agents, now)
         lounge_call = None
-        if meeting.has_active_lounge_call(datetime.now(timezone.utc)):
+        if meeting and meeting.has_active_lounge_call(now):
             lounge_call = LoungeCallOutputDto(
                 id=str(meeting.lounge_call_id), agent_name=str(meeting.lounge_call_agent),
                 is_mine=meeting.lounge_call_email == my_email,
             )
-        return WorkshopOutputDto(members=members, gathered=meeting.gathered, lounge_call=lounge_call)
+        return WorkshopOutputDto(members=members, gathered=gathered, lounge_call=lounge_call, chat_open=chat_open)
+
+    async def is_chat_open(self, team: str) -> bool:
+        meeting = await self.repository.find_meeting(team)
+        agents = await self.repository.list_team_members(team)
+        return WorkshopMeetingEntity.is_chat_open(meeting.gathered if meeting else False, agents, datetime.now(timezone.utc))
+
+    async def list_messages(self, user: WorkshopInputDto) -> MessageListOutputDto:
+        """원탁 채팅이 열려 있을 때만 팀의 최근 메시지를 돌려준다. 메시지는 지우지 않고 계속 남는다."""
+        member = await self.admit(user)
+        if not await self.is_chat_open(member.team):
+            return MessageListOutputDto(chat_open=False, messages=[])
+        my_email = normalize_email(user.email)
+        messages = await self.repository.list_messages(member.team, WorkshopConstants.CHAT_HISTORY_LIMIT)
+        return MessageListOutputDto(
+            chat_open=True,
+            messages=[
+                MessageOutputDto(
+                    id=message.id, agent_name=message.agent_name, body=message.body,
+                    is_mine=message.email == my_email, created_at=message.created_at,
+                )
+                for message in messages
+            ],
+        )
+
+    async def send_message(self, user: WorkshopInputDto, body: str) -> None:
+        """원탁 채팅이 열려 있을 때만 내 에이전트 이름으로 메시지를 남긴다."""
+        member = await self.admit(user)
+        email = normalize_email(user.email)
+        agent_name = await self.repository.find_agent_name(email)
+        if agent_name is None:
+            raise WorkshopError("conflict", NO_AGENT)
+        if not await self.is_chat_open(member.team):
+            raise WorkshopError("conflict", CHAT_CLOSED)
+        await self.repository.save_message(member.team, email, agent_name, body, datetime.now(timezone.utc))

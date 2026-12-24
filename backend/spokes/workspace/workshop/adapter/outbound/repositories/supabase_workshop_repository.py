@@ -6,6 +6,7 @@ import httpx
 from ....domain.entities.team_member_entity import TeamMemberEntity
 from ....domain.entities.workshop_entity import WorkshopEntity
 from ....domain.entities.workshop_meeting_entity import WorkshopMeetingEntity
+from ....domain.entities.workshop_message_entity import WorkshopMessageEntity
 from ....domain.vos.room_position_vo import RoomPositionVo
 from ....domain.workshop_error import WorkshopError
 from ....use_cases.ports.workshop_repository_port import WorkshopRepositoryPort
@@ -13,10 +14,12 @@ from ..mappers.workshop_mapper import WorkshopMapper
 
 ROLES_TABLE = "workshop_roles"
 MEETINGS_TABLE = "workshop_meetings"
+MESSAGES_TABLE = "workshop_messages"
 STUDENTS_TABLE = "students"
 FORMAT_ERRORS = (ValueError, KeyError, TypeError, IndexError)
 AGENT_STORE_DOWN = "에이전트 저장소에 연결할 수 없습니다."
 MEETING_STORE_DOWN = "모임 상태 저장소에 연결할 수 없습니다."
+MESSAGE_STORE_DOWN = "채팅 저장소에 연결할 수 없습니다."
 MEMBER_COLUMNS = (
     "email,agent_name,role,character,online,last_seen_at,"
     "lounge_x,lounge_y,lounge_spot,workshop_x,workshop_y,workshop_spot"
@@ -24,7 +27,7 @@ MEMBER_COLUMNS = (
 
 
 class SupabaseWorkshopRepository(WorkshopRepositoryPort):
-    """students·workshop_roles·workshop_meetings 테이블을 Supabase REST로 읽고 쓴다."""
+    """students·workshop_roles·workshop_meetings·workshop_messages 테이블을 Supabase REST로 읽고 쓴다."""
 
     def __init__(self):
         pass
@@ -176,4 +179,25 @@ class SupabaseWorkshopRepository(WorkshopRepositoryPort):
                 "lounge_call_agent": agent_name, "lounge_call_at": now.isoformat(), "updated_at": now.isoformat(),
             },
             "라운지 모임 요청을 저장하지 못했습니다.",
+        )
+
+    async def list_messages(self, team: str, limit: int) -> list[WorkshopMessageEntity]:
+        result = await self.request(
+            "GET", MESSAGES_TABLE, down=MESSAGE_STORE_DOWN, failure="채팅 메시지 요청에 실패했습니다.",
+            params={
+                "select": "id,email,agent_name,body,created_at", "team": f"eq.{team}",
+                "order": "created_at.desc", "limit": str(limit),
+            },
+        )
+        try:
+            # 최근 것부터 받아 화면에는 오래된 것부터 보여 준다.
+            return [WorkshopMapper.to_message(row) for row in reversed(result.json())]
+        except FORMAT_ERRORS as error:
+            raise WorkshopError("bad_gateway", "채팅 메시지 형식이 올바르지 않습니다.") from error
+
+    async def save_message(self, team: str, email: str, agent_name: str, body: str, now: datetime) -> None:
+        await self.request(
+            "POST", MESSAGES_TABLE, down=MESSAGE_STORE_DOWN, failure="채팅 메시지를 보내지 못했습니다.",
+            prefer="return=minimal",
+            json={"team": team, "email": email, "agent_name": agent_name, "body": body, "created_at": now.isoformat()},
         )

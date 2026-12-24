@@ -85,7 +85,18 @@ export type WorkshopAgentRequest = { agent_name: string; role: TeamRoleId; chara
 
 export type LoungeCall = { id: string; agent_name: string; is_mine: boolean };
 
-export type WorkshopRoleList = { members: WorkshopMember[]; gathered: boolean; lounge_call: LoungeCall | null };
+export type WorkshopRoleList = {
+  members: WorkshopMember[];
+  gathered: boolean;
+  lounge_call: LoungeCall | null;
+  // 관리자가 모았거나 접속한 팀원이 모두 원탁 의자에 앉으면 true다. 백엔드가 판단한다.
+  chat_open: boolean;
+};
+
+// 작업장 원탁 채팅 메시지. 보낸 사람은 에이전트 이름으로만 보인다.
+export type WorkshopMessage = { id: string; agent_name: string; body: string; is_mine: boolean; created_at: string };
+
+export type WorkshopMessageList = { chat_open: boolean; messages: WorkshopMessage[] };
 
 export type AdminSendMail = {
   to: string;
@@ -231,6 +242,7 @@ type ApiRequests = {
   "/workshop/position": RoomPosition & { room: "lounge" | "workshop" };
   "/workshop/meeting": { gathered: boolean };
   "/workshop/lounge-call": Record<string, never>;
+  "/workshop/messages/send": { body: string };
   "/admin/team-invites": TeamInviteRequest;
   "/account/password": PasswordChange;
 };
@@ -254,6 +266,8 @@ export type ApiResponses = {
   "/workshop/position": SuccessResponse;
   "/workshop/meeting": SuccessResponse;
   "/workshop/lounge-call": SuccessResponse;
+  "/workshop/messages": WorkshopMessageList;
+  "/workshop/messages/send": SuccessResponse;
   "/admin/team-invites": TeamInviteResponse;
   "/account/password": SuccessResponse;
   "/workshop/roles": WorkshopRoleList;
@@ -417,6 +431,13 @@ export const responseValidators: { [Path in ApiPath]: (value: unknown) => value 
   "/workshop/position": isSuccessResponse,
   "/workshop/meeting": isSuccessResponse,
   "/workshop/lounge-call": isSuccessResponse,
+  "/workshop/messages": (value): value is WorkshopMessageList =>
+    isRecord(value) && typeof value.chat_open === "boolean" &&
+    Array.isArray(value.messages) && value.messages.every((message: unknown) =>
+      isRecord(message) && typeof message.id === "string" && typeof message.agent_name === "string" &&
+      typeof message.body === "string" && typeof message.is_mine === "boolean" && typeof message.created_at === "string",
+    ),
+  "/workshop/messages/send": isSuccessResponse,
   "/admin/team-invites": (value): value is TeamInviteResponse =>
     isRecord(value) && Array.isArray(value.results) && value.results.every((result: unknown) =>
       isRecord(result) && typeof result.student_id === "number" && typeof result.name === "string" &&
@@ -424,7 +445,7 @@ export const responseValidators: { [Path in ApiPath]: (value: unknown) => value 
     ),
   "/account/password": isSuccessResponse,
   "/workshop/roles": (value): value is WorkshopRoleList =>
-    isRecord(value) && typeof value.gathered === "boolean" &&
+    isRecord(value) && typeof value.gathered === "boolean" && typeof value.chat_open === "boolean" &&
     (value.lounge_call === null || (isRecord(value.lounge_call) && typeof value.lounge_call.id === "string" &&
       typeof value.lounge_call.agent_name === "string" && typeof value.lounge_call.is_mine === "boolean")) &&
     Array.isArray(value.members) && value.members.every((member: unknown) =>
