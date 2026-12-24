@@ -1,5 +1,7 @@
 from base64 import b64decode
 from datetime import datetime, timedelta, timezone
+from email import message_from_bytes, policy as email_policy
+from email.message import EmailMessage
 import hmac
 import os
 from pathlib import Path
@@ -210,6 +212,25 @@ class AdminMailList(BaseModel):
 class InboundMail(BaseModel):
     subject: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] = ""
     from_email: EmailStr
+    to_email: EmailStr | None = None
+    # 개발일지 메일(game@)일 때만 Worker가 원본 메일을 base64로 보낸다. 원본 2MB까지 받는다.
+    raw_base64: Annotated[str, StringConstraints(max_length=2_800_000)] | None = None
+
+
+GAME_REPORT_EMAIL = "game@sinbiworks.com"
+
+
+class GameReport(BaseModel):
+    id: str
+    subject: str
+    from_email: str
+    body_html: str
+    body_text: str
+    received_at: str
+
+
+class GameReportList(BaseModel):
+    reports: list[GameReport]
 
 
 def require_inbound_secret(secret: str | None) -> None:
@@ -240,8 +261,76 @@ async def inbound_mails_request(method: str, *, params: dict[str, str] | None = 
 
 
 async def save_inbound_mail(data: InboundMail) -> SuccessResponse:
+    """game@로 온 메일은 개발일지로, 나머지는 hello@ 받은 메일 목록으로 저장한다."""
+    if data.to_email and str(data.to_email).lower() == GAME_REPORT_EMAIL:
+        return await save_game_report(data)
     await inbound_mails_request("POST", body={"subject": data.subject, "from_email": str(data.from_email)})
     return SuccessResponse(ok=True)
+
+
+def parse_report_body(raw_base64: str) -> tuple[str, str]:
+    """원본 메일에서 HTML 본문과 텍스트 본문을 꺼낸다. 없는 쪽은 빈 문자열이다."""
+    try:
+        raw = b64decode(raw_base64, validate=True)
+    except ValueError as error:
+        raise HTTPException(422, "메일 원본 형식이 올바르지 않습니다.") from error
+    message = message_from_bytes(raw, policy=email_policy.default)
+    if not isinstance(message, EmailMessage):
+        raise HTTPException(422, "메일 원본을 읽을 수 없습니다.")
+    bodies = []
+    for kind in ("html", "plain"):
+        part = message.get_body(preferencelist=(kind,))
+        try:
+            content = part.get_content() if isinstance(part, EmailMessage) else ""
+        except (LookupError, ValueError, KeyError):
+            content = ""
+        bodies.append(content if isinstance(content, str) else "")
+    return bodies[0], bodies[1]
+
+
+async def save_game_report(data: InboundMail) -> SuccessResponse:
+    if not data.raw_base64:
+        raise HTTPException(422, "개발일지 메일 본문이 없습니다.")
+    body_html, body_text = parse_report_body(data.raw_base64)
+    if not body_html.strip() and not body_text.strip():
+        raise HTTPException(422, "개발일지 메일에서 본문을 찾지 못했습니다.")
+    endpoint, headers = workshop_table_endpoint("game_reports")
+    row = {"subject": data.subject, "from_email": str(data.from_email), "body_html": body_html, "body_text": body_text}
+    try:
+        async with httpx.AsyncClient(timeout=10) as client:
+            result = await client.post(endpoint, headers={**headers, "Prefer": "return=minimal"}, json=row)
+    except httpx.RequestError as error:
+        raise HTTPException(502, "개발일지 저장소에 연결할 수 없습니다.") from error
+    if not result.is_success:
+        raise HTTPException(502, "개발일지를 저장하지 못했습니다.")
+    return SuccessResponse(ok=True)
+
+
+async def list_game_reports() -> GameReportList:
+    """game@sinbiworks.com으로 받은 개발일지를 최근 순으로 30건까지 돌려준다."""
+    endpoint, headers = workshop_table_endpoint("game_reports")
+    try:
+        async with httpx.AsyncClient(timeout=10) as client:
+            result = await client.get(endpoint, headers=headers, params={
+                "select": "id,subject,from_email,body_html,body_text,received_at",
+                "order": "received_at.desc", "limit": "30",
+            })
+    except httpx.RequestError as error:
+        raise HTTPException(502, "개발일지 저장소에 연결할 수 없습니다.") from error
+    if not result.is_success:
+        raise HTTPException(502, "개발일지 목록 요청에 실패했습니다.")
+    try:
+        reports = [
+            GameReport(
+                id=str(row["id"]), subject=row["subject"], from_email=row["from_email"],
+                body_html=row["body_html"], body_text=row["body_text"],
+                received_at=f"{datetime.fromisoformat(row['received_at']).astimezone(KST):%Y.%m.%d %H:%M}",
+            )
+            for row in result.json()
+        ]
+    except (ValueError, KeyError, TypeError, ValidationError) as error:
+        raise HTTPException(502, "개발일지 목록 형식이 올바르지 않습니다.") from error
+    return GameReportList(reports=reports)
 
 
 async def list_contact_mails() -> AdminMailList:

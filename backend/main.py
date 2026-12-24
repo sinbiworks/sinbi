@@ -194,6 +194,12 @@ async def admin_routines(response: Response) -> site_service.RoutineList:
     return await site_service.list_routines()
 
 
+@router.get("/admin/game-reports", dependencies=[Depends(admin_user)])
+async def admin_game_reports(response: Response) -> site_service.GameReportList:
+    response.headers["Cache-Control"] = "no-store"
+    return await site_service.list_game_reports()
+
+
 @router.post("/admin/routines/save", dependencies=[Depends(require_frontend), Depends(admin_user)])
 async def admin_routine_save(data: site_service.RoutineSave) -> site_service.SuccessResponse:
     return await site_service.save_routine(data)

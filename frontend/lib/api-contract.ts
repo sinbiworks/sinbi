@@ -36,6 +36,17 @@ export type Routine = { id: string; title: string; content: string; updated_at: 
 export type RoutineList = { routines: Routine[] };
 export type RoutineSave = { id: string | null; title: string; content: string };
 
+// game@sinbiworks.com으로 받은 개발일지(아침 보고).
+export type GameReport = {
+  id: string;
+  subject: string;
+  from_email: string;
+  body_html: string;
+  body_text: string;
+  received_at: string;
+};
+export type GameReportList = { reports: GameReport[] };
+
 export type Student = {
   id: number;
   name: string;
@@ -234,6 +245,7 @@ export type ApiResponses = {
   "/admin/mails": AdminMailList;
   "/admin/students": StudentList;
   "/admin/routines": RoutineList;
+  "/admin/game-reports": GameReportList;
   "/admin/routines/save": SuccessResponse;
   "/admin/routines/delete": SuccessResponse;
   "/team-access": TeamAccess;
@@ -383,6 +395,12 @@ export const responseValidators: { [Path in ApiPath]: (value: unknown) => value 
     isRecord(value) && Array.isArray(value.routines) && value.routines.every((routine: unknown) =>
       isRecord(routine) && typeof routine.id === "string" && typeof routine.title === "string" &&
       typeof routine.content === "string" && typeof routine.updated_at === "string",
+    ),
+  "/admin/game-reports": (value): value is GameReportList =>
+    isRecord(value) && Array.isArray(value.reports) && value.reports.every((report: unknown) =>
+      isRecord(report) && typeof report.id === "string" && typeof report.subject === "string" &&
+      typeof report.from_email === "string" && typeof report.body_html === "string" &&
+      typeof report.body_text === "string" && typeof report.received_at === "string",
     ),
   "/admin/routines/save": isSuccessResponse,
   "/admin/routines/delete": isSuccessResponse,

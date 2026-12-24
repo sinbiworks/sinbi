@@ -8,6 +8,7 @@ import { api } from "@/lib/api";
 import type { Routine } from "@/lib/api-contract";
 import { Button } from "@/components/ui/button";
 import { AdminGate } from "../AdminPanel";
+import { ReportBoard } from "./ReportBoard";
 
 const TITLE_MAX = 100;
 const CONTENT_MAX = 5000;
@@ -33,7 +34,53 @@ type Draft = { id: string | null; title: string; content: string };
 const EMPTY: Draft = { id: null, title: "", content: "" };
 
 export function RoutineManager() {
-  return <AdminGate>{() => <RoutineDesk />}</AdminGate>;
+  return <AdminGate>{() => <GameDesk />}</AdminGate>;
+}
+
+const TABS = [
+  { id: "reports", label: "아침 보고" },
+  { id: "routines", label: "루틴" },
+] as const;
+
+// 게임 관리자 화면: 아침 보고(받은 개발일지)와 루틴 지시문 보관을 탭으로 나눈다.
+function GameDesk() {
+  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("reports");
+
+  return (
+    <section className="flex flex-col gap-5 p-5 md:p-8">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <Image src="/admin/hq/sinbi-game-developer.webp" alt="" width={512} height={512} className="size-16 shrink-0" />
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">게임 관리자</h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              아침마다 받은 개발일지를 보고, 루틴 지시문을 저장해 두는 곳이에요. 자동으로 실행하거나 메일을 보내지는 않아요.
+            </p>
+          </div>
+        </div>
+        <Button asChild variant="outline">
+          <Link href="/admin">에이전트 사무실로</Link>
+        </Button>
+      </header>
+
+      <div role="tablist" aria-label="게임 관리자 메뉴" className="flex gap-2">
+        {TABS.map((item) => (
+          <Button
+            key={item.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === item.id}
+            variant={tab === item.id ? "default" : "outline"}
+            onClick={() => setTab(item.id)}
+          >
+            {item.label}
+          </Button>
+        ))}
+      </div>
+
+      <div role="tabpanel">{tab === "reports" ? <ReportBoard /> : <RoutineDesk />}</div>
+    </section>
+  );
 }
 
 // 관리자가 루틴 지시문을 저장·수정·삭제한다. 이 화면은 지시문을 보관만 하고 실행하거나 예약하지 않는다.
@@ -113,22 +160,7 @@ function RoutineDesk() {
   }
 
   return (
-    <section className="flex flex-col gap-5 p-5 md:p-8">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Image src="/admin/hq/sinbi-game-developer.webp" alt="" width={512} height={512} className="size-16 shrink-0" />
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight">게임 관리자</h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              루틴 지시문을 저장해 두는 곳이에요. 저장만 하고 자동으로 실행하거나 메일을 보내지는 않아요.
-            </p>
-          </div>
-        </div>
-        <Button asChild variant="outline">
-          <Link href="/admin">에이전트 사무실로</Link>
-        </Button>
-      </header>
-
+    <section className="flex flex-col gap-5">
       <form onSubmit={handleSubmit} className="flex flex-col gap-3 rounded-2xl border p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-bold">{draft.id ? "루틴 고치기" : "새 루틴"}</h2>
