@@ -54,8 +54,9 @@ const INITIAL_AGENTS: OfficeAgent[] = [
   },
 ];
 
-// 신비는 일을 맡지 않는 총괄이라 위쪽 사장실 의자에 앉아 있다. 그림 아래쪽을 잘라 책상 뒤에 앉은 것처럼 보이게 한다.
-const BOSS = { x: 828, y: 262, size: 125, visibleRatio: 0.62 };
+// 신비는 다른 에이전트에게 일을 나눠 주는 오케스트레이터 에이전트(backend/hub/orchestrator)라 위쪽 사장실에 있다.
+// 책상에서 글을 쓰는 상반신 그림의 아래쪽(공책)을 책상 윗면에 맞춰 의자에 앉은 것처럼 보이게 한다.
+const BOSS = { x: 830, y: 268, size: 72 };
 
 // 에이전트가 돌아다니는 바닥 지점(본사 배경 기준 발끝 좌표). 각 에이전트는 자기 자리와 이 지점들 사이를 오간다.
 const WANDER_POINTS = [
@@ -137,10 +138,8 @@ export function AgentOffice({ onOpenAgent }: { onOpenAgent: (screen: AgentScreen
           aria-label="신비 은하 본사"
         >
           <div className="pointer-events-none absolute -translate-x-1/2 -translate-y-full" style={place(BOSS.x, BOSS.y, BOSS.size)}>
-            <div className="overflow-hidden" style={{ aspectRatio: `1 / ${BOSS.visibleRatio}` }}>
-              <Image src="/admin/hq/sinbi.webp" alt="사장실 의자에 앉은 신비" width={512} height={512} className="block w-full" />
-            </div>
-            <NameTag name="신비" label="총괄" color="#ffe296" />
+            <Image src="/admin/hq/sinbi-orchestrator-desk.webp" alt="사장실 책상에서 글을 쓰는 오케스트레이터 신비" width={448} height={512} className="block w-full" />
+            <NameTag name="오케스트레이터" label="신비" color="#ffe296" />
           </div>
 
           {agents.map((agent) => {
