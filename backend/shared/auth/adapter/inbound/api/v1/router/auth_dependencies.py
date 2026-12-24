@@ -4,7 +4,7 @@ from typing import TypeVar
 
 from fastapi import Cookie, Depends, HTTPException, Request
 
-from .......login.service.login_service import LoginService
+from .......login.adapter.inbound.api.v1.router.login_router import read_google_email
 from ......adapter.outbound.repositories.supabase_auth_repository import SupabaseAuthRepository
 from ......adapter.outbound.repositories.workshop_presence_repository import WorkshopPresenceRepository
 from ......domain.auth_error import AuthError
@@ -59,7 +59,7 @@ def require_frontend(request: Request):
 
 
 def google_email(naebiseo_google_session: str | None = Cookie(default=None)) -> str | None:
-    return LoginService.read_session(naebiseo_google_session).email if naebiseo_google_session else None
+    return read_google_email(naebiseo_google_session)
 
 
 def optional_google_email(naebiseo_google_session: str | None = Cookie(default=None)) -> str | None:

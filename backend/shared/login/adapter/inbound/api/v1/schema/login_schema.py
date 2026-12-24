@@ -1,7 +1,7 @@
 from pydantic import BaseModel
 
 
-class LoginModel:
+class LoginSchema:
     def __init__(self):
         pass
 

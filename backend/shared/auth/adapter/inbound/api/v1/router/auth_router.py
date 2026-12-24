@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Cookie, Depends, Request, Response
 
-from .......login.service.login_service import LoginService
+from .......login.adapter.inbound.api.v1.router import login_router
 from ......use_cases.dtos.auth_input_dto import AuthInputDto, PasswordChangeInputDto
 from ..presenter.auth_presenter import AuthPresenter
 from ..schema.auth_schema import AuthSuccessResponse, Credentials, PasswordChange, SessionUser
@@ -61,6 +61,6 @@ async def logout(
     await run(auth_interactor().sign_out_user(naebiseo_access, email))
     response.delete_cookie(COOKIE, httponly=True, samesite="lax", secure=is_https(request))
     response.delete_cookie(
-        LoginService.SESSION_COOKIE, httponly=True, samesite="lax", secure=LoginService.cookie_secure(),
+        login_router.SESSION_COOKIE, httponly=True, samesite="lax", secure=login_router.cookie_secure(),
     )
     return AuthSuccessResponse(ok=True)
