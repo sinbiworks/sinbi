@@ -1,7 +1,7 @@
 from pydantic import BaseModel, Field
 
 
-class FeatureModel:
+class FeatureSchema:
     def __init__(self):
         pass
 

@@ -7,10 +7,9 @@ from fastapi.middleware.cors import CORSMiddleware
 if __package__:
     from .spokes.workspace.seoul.adapter.inbound.api.v1.router.cctv_router import router as cctv_router
     from .spokes.workspace.seoul.adapter.inbound.api.v1.router.seoul_router import router as seoul_router
-    from .spokes.launcher.feature.controller.feature_controller import router as feature_router
+    from .spokes.launcher.feature.adapter.inbound.api.v1.router.feature_router import router as feature_router
     from .shared.login.adapter.inbound.api.v1.router.login_router import router as google_router
     from .spokes.workspace.titanic.adapter.inbound.api.v1.router.titanic_router import router as titanic_router
-    from .spokes.admin.controller.admin_controller import router as admin_router
     from .spokes.workspace.workshop.adapter.inbound.api.v1.router.workshop_router import router as workshop_router
     from .shared.auth.adapter.inbound.api.v1.router.auth_dependencies import frontend_origins
     from .shared.auth.adapter.inbound.api.v1.router.auth_router import router as session_router
@@ -21,10 +20,9 @@ if __package__:
 else:
     from spokes.workspace.seoul.adapter.inbound.api.v1.router.cctv_router import router as cctv_router
     from spokes.workspace.seoul.adapter.inbound.api.v1.router.seoul_router import router as seoul_router
-    from spokes.launcher.feature.controller.feature_controller import router as feature_router
+    from spokes.launcher.feature.adapter.inbound.api.v1.router.feature_router import router as feature_router
     from shared.login.adapter.inbound.api.v1.router.login_router import router as google_router
     from spokes.workspace.titanic.adapter.inbound.api.v1.router.titanic_router import router as titanic_router
-    from spokes.admin.controller.admin_controller import router as admin_router
     from spokes.workspace.workshop.adapter.inbound.api.v1.router.workshop_router import router as workshop_router
     from shared.auth.adapter.inbound.api.v1.router.auth_dependencies import frontend_origins
     from shared.auth.adapter.inbound.api.v1.router.auth_router import router as session_router
@@ -61,7 +59,6 @@ router.include_router(feature_router)
 router.include_router(cctv_router)
 router.include_router(seoul_router)
 router.include_router(google_router)
-router.include_router(admin_router)
 router.include_router(workshop_router)
 app.include_router(router)
 app.include_router(router, prefix="/api")
