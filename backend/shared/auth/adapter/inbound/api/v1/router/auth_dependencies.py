@@ -1,16 +1,35 @@
 import os
+from collections.abc import Awaitable
+from typing import TypeVar
 
 from fastapi import Cookie, Depends, HTTPException, Request
 
-from .....login.service.login_service import LoginService
+from .......login.service.login_service import LoginService
+from ......adapter.outbound.repositories.supabase_auth_repository import SupabaseAuthRepository
+from ......adapter.outbound.repositories.workshop_presence_repository import WorkshopPresenceRepository
+from ......domain.auth_error import AuthError
+from ......domain.entities.auth_entity import AuthEntity
+from ......use_cases.interactors.auth_interactor import AuthInteractor
+from ..presenter.auth_presenter import AuthPresenter
+from ..schema.auth_schema import SessionUser
 
-# Vercel은 backend.main으로, 로컬은 backend 폴더 안의 main으로 실행한다(main.py와 같은 방식).
-if __package__ and __package__.startswith("backend."):
-    from backend import site_service
-else:
-    import site_service
+ERROR_STATUS = {
+    "invalid": 400, "unauthorized": 401, "forbidden": 403, "rate_limited": 429, "bad_gateway": 502, "unavailable": 503,
+}
+Result = TypeVar("Result")
 
-SessionUser = site_service.SessionUser
+
+def auth_interactor() -> AuthInteractor:
+    """조립 지점: 인증 인터랙터에 Supabase Auth와 작업장 접속 표시를 연결한다."""
+    return AuthInteractor(SupabaseAuthRepository(), WorkshopPresenceRepository())
+
+
+async def run(call: Awaitable[Result]) -> Result:
+    """인증 실패(AuthError)를 HTTP 에러로 바꾼다."""
+    try:
+        return await call
+    except AuthError as error:
+        raise HTTPException(ERROR_STATUS[error.code], error.message) from error
 
 
 def frontend_origins() -> list[str]:
@@ -55,11 +74,15 @@ async def current_user(
     naebiseo_access: str | None = Cookie(default=None),
     email: str | None = Depends(google_email),
 ) -> SessionUser:
-    return await site_service.get_current_user(naebiseo_access, email)
+    return AuthPresenter.session_user(await run(auth_interactor().get_current_user(naebiseo_access, email)))
 
 
 async def admin_user(user: SessionUser = Depends(current_user)) -> SessionUser:
-    return site_service.require_admin(user)
+    try:
+        auth_interactor().require_admin(AuthEntity(email=user.email, is_admin=user.is_admin))
+    except AuthError as error:
+        raise HTTPException(ERROR_STATUS[error.code], error.message) from error
+    return user
 
 
 class AuthDependencies:

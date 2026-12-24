@@ -21,14 +21,14 @@ from ..schema.workshop_schema import (
 
 # 공용 인증 의존성. Vercel은 backend 패키지로, 로컬은 backend 폴더를 최상위로 실행한다.
 if __package__ and __package__.startswith("backend."):
-    from backend.shared.auth.adapter.inbound.api.auth_dependencies import (
+    from backend.shared.auth.adapter.inbound.api.v1.router.auth_dependencies import (
         SessionUser,
         admin_user,
         current_user,
         require_frontend,
     )
 else:
-    from shared.auth.adapter.inbound.api.auth_dependencies import (
+    from shared.auth.adapter.inbound.api.v1.router.auth_dependencies import (
         SessionUser,
         admin_user,
         current_user,

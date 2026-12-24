@@ -68,7 +68,7 @@ Frontend (Next.js) → Backend (FastAPI, backend/main.py) → Supabase (Auth / D
 
 ## API
 
-요청과 응답의 형태는 `backend/site_service.py`의 Pydantic 모델과 `frontend/lib/api-contract.ts`의 TypeScript 타입에 정의되어 있습니다.
+요청과 응답의 형태는 각 기능 폴더(`backend/spokes/...`, `backend/shared/...`)의 `adapter/inbound/api/v1/schema/*_schema.py` Pydantic 모델과 `frontend/lib/api-contract.ts`의 TypeScript 타입에 정의되어 있습니다.
 
 | 메서드 | 경로 | 권한 | 설명 |
 |---|---|---|---|
