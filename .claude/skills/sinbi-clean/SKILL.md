@@ -1,7 +1,7 @@
 ---
 name: sinbi-clean
-description: backend 기능 폴더를 sinbi 클린 구조(사용자가 DDD + 클린 아키텍처 + 헥사고날을 혼합해 만든 고유 패턴)로 맞춘다. 대상 폴더가 없으면 폴더를 만들고 그 아래에 구조·__init__.py·기본 클래스 파일을 생성하고, 대상 폴더가 있으면 세 패턴의 원칙(의존 방향, 포트·어댑터, 도메인 모델)에 따라 파일의 책임을 보고 재배치 계획을 세워 사용자에게 확인받아 리팩토링한 뒤 변경점과 실패 요소를 보고한다. "/sinbi-clean seoul", "/sinbi-clean backend/spokes/abc", "클린 구조 스캐폴딩·리팩토링" 요청에 사용한다.
-argument-hint: <기능 폴더 이름 또는 경로, 예 seoul, backend/spokes/abc>
+description: backend 기능 폴더를 sinbi 클린 구조(사용자가 DDD + 클린 아키텍처 + 헥사고날을 혼합해 만든 고유 패턴)로 맞춘다. 대상 폴더가 없으면 폴더를 만들고 그 아래에 구조·__init__.py·기본 클래스 파일을 생성하고, 대상 폴더가 있으면 세 패턴의 원칙(의존 방향, 포트·어댑터, 도메인 모델)에 따라 파일의 책임을 보고 재배치 계획을 세워 사용자에게 확인받아 리팩토링한 뒤 변경점과 실패 요소를 보고한다. 대상 없이 backend 전체의 구조 상태와 import 의존 위반을 점검할 수도 있다. "/sinbi-clean seoul", "/sinbi-clean backend/spokes/abc", "/sinbi-clean --audit", "클린 구조 스캐폴딩·리팩토링", "프랙탈 구조 전체 점검" 요청에 사용한다.
+argument-hint: <기능 폴더 이름 또는 경로, 예 seoul, backend/spokes/abc, 또는 --audit>
 ---
 
 # Sinbi Clean 스캐폴딩·리팩토링
@@ -24,12 +24,13 @@ sinbi 클린 구조는 사용자가 **DDD + 클린 아키텍처 + 헥사고날 �
 
 | 레이어 | 담는 것 | import해도 되는 것 | import하면 안 되는 것 |
 |---|---|---|---|
-| `domain/` | 엔티티(식별자가 있는 업무 대상), 값 객체(불변·값으로 비교), 도메인 정책·알고리즘(`strategies`), 도메인 상수 | 같은 `domain/`, 표준 라이브러리, 계산용 라이브러리(pandas·sklearn 등) | `use_cases/`, `adapter/`, FastAPI, Pydantic 요청·응답 모델, Supabase 클라이언트 |
-| `use_cases/` | 인터랙터(업무 흐름 조립), 포트(입력 포트·출력 포트·저장소 포트 인터페이스), DTO(레이어 경계 데이터) | `domain/`, 같은 `use_cases/` | `adapter/`, FastAPI, Supabase 클라이언트 |
+| `domain/` | 엔티티(식별자가 있는 업무 대상), 값 객체(불변·값으로 비교), 도메인 정책·알고리즘(`strategies`), 도메인 상수 | 같은 `domain/`, 표준 라이브러리, 계산용 라이브러리(pandas·sklearn 등) | `use_cases/`, `adapter/`, FastAPI, Pydantic, Supabase·외부 API 클라이언트(supabase·httpx·requests·resend) |
+| `use_cases/` | 인터랙터(업무 흐름 조립), 포트(입력 포트·출력 포트·저장소 포트 인터페이스), DTO(레이어 경계 데이터) | `domain/`, 같은 `use_cases/` | `adapter/`, FastAPI, Supabase·외부 API 클라이언트(supabase·httpx·requests·resend) |
 | `adapter/inbound/` | FastAPI 라우터, 요청·응답 스키마, 프레젠터, 뷰모델, 에이전트 진입점 | `use_cases/`(포트·DTO·인터랙터), 같은 어댑터 | `adapter/outbound/` 구현을 직접 호출하는 것(조립 지점 제외) |
 | `adapter/outbound/` | 저장소 포트를 구현하는 Supabase·파일·외부 API 저장소, ORM 모델, 저장 형식 ↔ 도메인 매퍼 | `use_cases/ports/`, `domain/` | `adapter/inbound/` |
 
 - 저장소 인터페이스는 `use_cases/ports/*_repository_port.py`에 두고, 구현은 `adapter/outbound/repositories/`에 둔다(의존 역전).
+- 이 의존 규칙은 `scripts/scaffold.py`가 import를 읽어 검사한다(`--plan`과 `--audit`의 `VIOLATION`). 규칙을 바꾸면 스크립트의 `LAYER_RULES`도 같이 바꾼다.
 - 프로젝트 규칙의 "Service 계층 매핑 원칙"은 이 구조에서 인터랙터(업무 가공)와 매퍼·프레젠터(필드 변환)가 나눠 맡는다. "Router 역할 제한"은 `adapter/inbound/api/v1/router/`에 그대로 적용한다.
 
 ## 1. 대상 확인과 모드 판정
@@ -52,6 +53,9 @@ python .claude/skills/sinbi-clean/scripts/scaffold.py --target <대상> --plan
 | `EXTRA path` | sinbi 클린 구조에 없는 폴더. 안의 파일을 옮기거나 지울지 정해야 한다. |
 | `DELETE path` | sinbi 클린 구조에 없고 `__init__.py`·`__pycache__`만 남은 폴더. 지울 대상이다. |
 | `CREATE path` | 생성 단계에서 새로 만들 폴더·파일 |
+| `VIOLATION file:line (layer -> import)` | 0단계 의존 규칙을 어기는 import. 상대 import도 실제 경로로 풀어서 검사한다. `--plan`은 대상 폴더가 있을 때만 검사한다. |
+
+대상 없이 `backend/` 전체를 점검하려면 4단계(`--audit`)를 쓴다.
 
 ## 2. 생성 (`MODE: create`) — 기존 기능
 
@@ -72,7 +76,7 @@ python .claude/skills/sinbi-clean/scripts/scaffold.py --target <대상>
 - **폴더 이름 변경:** `RENAME`은 그대로 계획에 넣는다. `(target exists: merge needed)`가 붙으면 두 폴더의 파일을 합쳐야 하므로 겹치는 파일명을 따로 표시한다.
 - **파일 이동:** `EXTRA` 폴더뿐 아니라 구조 폴더 안의 파일도 모두 읽고, **폴더명·파일명이 아니라 코드가 실제로 하는 일과 import하는 것**을 보고 0단계의 세 패턴 원칙에 따라 위치를 정한다. 아래 "재배치 판단 순서"와 표를 쓴다. 확신이 없는 파일은 "제자리 유지"로 두고 질문한다.
 - **책임 분리 제안:** 한 파일에 여러 레이어의 책임이 섞여 있으면(예: 서비스 안에서 Supabase를 직접 호출하면서 업무 규칙도 계산, 라우터 안에 업무 로직) 어느 부분을 어디로 나눌지 "분리 제안"으로 따로 묻는다. 승인받으면 기존 코드를 해당 파일로 옮겨 나누되 동작은 바꾸지 않는다. 승인 전에는 파일 전체를 주된 책임의 위치로만 옮긴다.
-- **의존 방향 위반:** 옮긴 뒤에도 `domain/`이나 `use_cases/`가 바깥 레이어(`adapter/`, FastAPI, Supabase)를 import하게 되는 파일은 "의존 방향 위반"으로 계획에 적는다. 고치는 방법(포트 추가, 매퍼로 이동 등)은 제안만 하고 승인받은 것만 한다.
+- **의존 방향 위반:** `--plan`의 `VIOLATION` 줄을 모두 계획에 적는다. 파일을 통째로 옮기면 그 안의 import도 따라가므로, 옮긴 뒤에 위반이 생길 파일(예: `HTTPException`이나 스키마를 import하는 서비스를 `use_cases/`로 옮기는 경우)도 미리 적는다. 고치는 방법(포트 추가, 매퍼로 이동 등)은 제안만 하고 승인받은 것만 한다.
 - **파일 이름 변경:** 구조 폴더 안의 파일명이 sinbi 클린 구조의 파일명 규칙(`<기능명>_<역할>.py`, 예 `seoul_router.py`, `seoul_input_dto.py`)과 다르면 새 이름을 제안한다. 옮기는 파일도 새 위치의 역할에 맞게 이름을 제안한다(예 `use_cases/service/cctv_service.py` → `use_cases/interactors/cctv_interactor.py`). 파일 이름을 바꾸면 클래스명도 파일명의 파스칼 케이스로 맞추고, 그 클래스를 쓰는 코드를 함께 고친다.
 - **삭제:** 다음만 삭제 대상으로 계획에 넣는다. 로직이 있는 파일은 삭제하지 말고 옮긴다.
   - `DELETE` 폴더, 그리고 이동 후 `__init__.py`·`__pycache__`만 남게 될 옛 폴더
@@ -120,7 +124,7 @@ python .claude/skills/sinbi-clean/scripts/scaffold.py --target <대상>
 
 - `python -c "import backend.main"`이 성공하는지 확인한다.
 - `--plan`을 다시 실행해 남은 `RENAME`·`EXTRA`·`DELETE`를 확인한다.
-- 의존 방향을 확인한다: 대상 폴더의 `domain/`에서 `adapter`·`use_cases`·`fastapi`·`supabase`를, `use_cases/`에서 `adapter`·`fastapi`·`supabase`를 `Grep`으로 찾는다. 나온 것은 "의존 방향 위반"으로 보고한다.
+- 같은 `--plan` 출력에서 `VIOLATION`을 확인한다. 남은 위반은 "의존 방향 위반"으로 보고한다.
 - 백엔드가 실행 중이면 옮긴 라우터의 엔드포인트를 한 번 호출한다. 서버를 임의로 끄거나 새로 띄우지 않는다.
 
 ### 3-4. 보고
@@ -130,6 +134,31 @@ python .claude/skills/sinbi-clean/scripts/scaffold.py --target <대상>
 1. **변경점**: 이름 바꾼 폴더·파일·클래스, 옮긴 파일(옛 경로 → 새 경로), 고친 import, 삭제한 파일·폴더, 새로 만든 파일
 2. **실패한 요소**: 실패한 이동·이름 변경·삭제, 고치지 못한 import, 검증 실패와 오류 메시지. 리팩토링 전부터 있던 실패는 따로 표시한다.
 3. **남은 항목**: 제자리에 둔 `EXTRA` 폴더와 그 이유, 승인되지 않은 분리 제안, 남은 의존 방향 위반, 사용자가 정해야 할 것
+
+`VIOLATION`이 하나라도 남으면 리팩토링을 "완료"가 아니라 "미완료(의존 방향 위반 N건)"로 보고한다. 폴더 구조만 맞았다고 완료로 보고하지 않는다.
+
+## 4. 전체 점검 (`--audit`)
+
+대상 없이 `backend/` 아래 기능 폴더 전체의 상태를 본다. 파일은 쓰지 않으므로 묻지 않고 바로 실행한다.
+
+```bash
+python .claude/skills/sinbi-clean/scripts/scaffold.py --audit
+```
+
+`backend/spokes`, `backend/shared`, `backend/hub`, `backend/infra`를 훑어, 바로 아래에 `adapter`·`domain`·`use_cases`나 옛 구조 폴더(`controller`·`model`·`service`·`repository`)가 있는 폴더를 기능 폴더로 본다.
+
+| 출력 | 뜻 |
+|---|---|
+| `FEATURE path clean` | sinbi 클린 구조이고 기본 클래스 외의 코드가 있다. 뒤에 `missing`·`rename`·`extra`·`violations` 개수가 붙는다. |
+| `FEATURE path stub` | sinbi 클린 구조지만 모든 파일이 기본 클래스(또는 빈 `*_controller.py`)뿐이다. |
+| `FEATURE path mixed` | 클린 구조와 옛 구조 폴더가 함께 있다. `legacy=`에 옛 폴더가 나온다. |
+| `FEATURE path legacy` | 옛 구조(`controller`·`model`·`service`·`repository`)만 있다. 3단계 리팩토링 대상이다. |
+| `  VIOLATION ...` | 바로 위 기능 폴더의 의존 규칙 위반 |
+| `EMPTY path` | 기능 폴더도 코드도 없이 `__init__.py`만 있는 폴더 |
+| `OUTSIDE file` | `backend/` 바로 아래에서 기능 폴더 밖에 있는 코드 파일(`main.py`·`__init__.py` 제외) |
+
+- 결과를 위 표의 분류대로 보고하고, 고칠 순서(위반이 있는 `clean` → `mixed` → `legacy` → `EMPTY`·`OUTSIDE`)를 제안한다.
+- 점검 결과만으로 파일을 옮기거나 지우지 않는다. 고칠 폴더마다 3단계(계획 → 승인 → 실행)를 따른다.
 
 ## 만드는 구조 (`abc` 기준)
 
