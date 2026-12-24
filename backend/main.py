@@ -1,8 +1,7 @@
-import os
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import APIRouter, Cookie, Depends, FastAPI, Header, HTTPException, Request, Response
+from fastapi import APIRouter, Cookie, Depends, FastAPI, Header, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 if __package__:
@@ -15,6 +14,10 @@ if __package__:
     from .spokes.workspace.titanic.adapter.inbound.api.v1.router.titanic_router import router as titanic_router
     from .shared.auth.controller.auth_controller import router as auth_router
     from .spokes.admin.controller.admin_controller import router as admin_router
+    from .spokes.workspace.workshop.adapter.inbound.api.v1.router.workshop_router import router as workshop_router
+    from .shared.auth.adapter.inbound.api.auth_dependencies import (
+        admin_user, current_user, frontend_origins, google_email, optional_google_email, require_frontend,
+    )
 else:
     import site_service
     from spokes.workspace.seoul.adapter.inbound.api.v1.router.cctv_router import router as cctv_router
@@ -25,6 +28,10 @@ else:
     from spokes.workspace.titanic.adapter.inbound.api.v1.router.titanic_router import router as titanic_router
     from shared.auth.controller.auth_controller import router as auth_router
     from spokes.admin.controller.admin_controller import router as admin_router
+    from spokes.workspace.workshop.adapter.inbound.api.v1.router.workshop_router import router as workshop_router
+    from shared.auth.adapter.inbound.api.auth_dependencies import (
+        admin_user, current_user, frontend_origins, google_email, optional_google_email, require_frontend,
+    )
 
 
 # 로컬 실행은 main:app, Vercel 진입점은 backend.main:app을 가져옵니다.
@@ -33,10 +40,8 @@ if __name__ == "main":
 
 app = FastAPI()
 router = APIRouter()
-FRONTEND_ORIGINS = ["http://127.0.0.1:5173", "http://localhost:5173", "https://sinbiworks.com", "https://www.sinbiworks.com"]
-extra_origin = os.getenv("FRONTEND_ORIGIN")
-if extra_origin:
-    FRONTEND_ORIGINS.append(extra_origin.rstrip("/"))
+FRONTEND_ORIGINS = frontend_origins()
+
 COOKIE = "naebiseo_access"
 app.add_middleware(
     CORSMiddleware,
@@ -46,49 +51,10 @@ app.add_middleware(
     allow_headers=["Content-Type"],
 )
 
+
 def is_https(request: Request) -> bool:
     proto = request.headers.get("x-forwarded-proto") or request.url.scheme
     return proto == "https"
-
-
-def is_same_origin(request: Request, origin: str) -> bool:
-    host = request.headers.get("x-forwarded-host") or request.headers.get("host")
-    if not host:
-        return False
-    proto = request.headers.get("x-forwarded-proto") or request.url.scheme
-    return origin == f"{proto}://{host}"
-
-
-def require_frontend(request: Request):
-    origin = request.headers.get("origin")
-    if not origin:
-        raise HTTPException(403, "허용되지 않은 요청입니다.")
-    if origin in FRONTEND_ORIGINS or is_same_origin(request, origin):
-        return
-    raise HTTPException(403, "허용되지 않은 요청입니다.")
-
-
-def google_email(naebiseo_google_session: str | None = Cookie(default=None)) -> str | None:
-    return LoginService.read_session(naebiseo_google_session).email if naebiseo_google_session else None
-
-
-def optional_google_email(naebiseo_google_session: str | None = Cookie(default=None)) -> str | None:
-    """로그아웃처럼 세션이 만료돼도 진행해야 하는 요청에서 쓴다. 읽을 수 없으면 None이다."""
-    try:
-        return google_email(naebiseo_google_session)
-    except HTTPException:
-        return None
-
-
-async def current_user(
-    naebiseo_access: str | None = Cookie(default=None),
-    email: str | None = Depends(google_email),
-) -> site_service.SessionUser:
-    return await site_service.get_current_user(naebiseo_access, email)
-
-
-async def admin_user(user: site_service.SessionUser = Depends(current_user)) -> site_service.SessionUser:
-    return site_service.require_admin(user)
 
 
 @router.post("/contact-mail", dependencies=[Depends(require_frontend)])
@@ -119,53 +85,6 @@ async def session_status(
 ) -> site_service.SessionUser | None:
     response.headers["Cache-Control"] = "no-store"
     return await site_service.get_session_status(naebiseo_access, email)
-
-
-@router.get("/team-access")
-async def team_access(response: Response, user: site_service.SessionUser = Depends(current_user)) -> site_service.TeamAccess:
-    response.headers["Cache-Control"] = "no-store"
-    return await site_service.get_team_access(user)
-
-
-@router.post("/workshop/agent", dependencies=[Depends(require_frontend)])
-async def workshop_agent(
-    data: site_service.WorkshopAgentRequest, user: site_service.SessionUser = Depends(current_user),
-) -> site_service.SuccessResponse:
-    return await site_service.save_workshop_agent(user, data)
-
-
-@router.post("/workshop/role", dependencies=[Depends(require_frontend)])
-async def workshop_role(
-    data: site_service.WorkshopRoleRequest, user: site_service.SessionUser = Depends(current_user),
-) -> site_service.SuccessResponse:
-    return await site_service.change_workshop_role(user, data)
-
-
-@router.post("/workshop/meeting", dependencies=[Depends(require_frontend)])
-async def workshop_meeting(
-    data: site_service.WorkshopMeetingRequest, user: site_service.SessionUser = Depends(admin_user),
-) -> site_service.SuccessResponse:
-    return await site_service.set_workshop_meeting(user, data)
-
-
-@router.post("/workshop/lounge-call", dependencies=[Depends(require_frontend)])
-async def workshop_lounge_call(user: site_service.SessionUser = Depends(current_user)) -> site_service.SuccessResponse:
-    return await site_service.call_lounge(user)
-
-
-@router.post("/workshop/position", dependencies=[Depends(require_frontend)])
-async def workshop_position(
-    data: site_service.WorkshopPositionRequest, user: site_service.SessionUser = Depends(current_user),
-) -> site_service.SuccessResponse:
-    return await site_service.save_workshop_position(user, data)
-
-
-@router.get("/workshop/roles")
-async def workshop_roles(
-    response: Response, user: site_service.SessionUser = Depends(current_user),
-) -> site_service.WorkshopRoleList:
-    response.headers["Cache-Control"] = "no-store"
-    return await site_service.list_workshop_roles(user)
 
 
 @router.get("/admin/inquiries", dependencies=[Depends(admin_user)])
@@ -263,5 +182,6 @@ router.include_router(seoul_router)
 router.include_router(google_router)
 router.include_router(auth_router)
 router.include_router(admin_router)
+router.include_router(workshop_router)
 app.include_router(router)
 app.include_router(router, prefix="/api")

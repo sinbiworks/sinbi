@@ -7,13 +7,23 @@ import os
 from pathlib import Path
 import re
 import secrets
-from uuid import uuid4
 from typing import Annotated, Literal
 
 import httpx
 import resend
 from fastapi import HTTPException
 from pydantic import BaseModel, EmailStr, Field, StringConstraints, UUID4, ValidationError
+
+if __package__:
+    from .spokes.workspace.workshop.adapter.outbound.repositories.supabase_workshop_repository import (
+        SupabaseWorkshopRepository,
+    )
+    from .spokes.workspace.workshop.use_cases.interactors.workshop_interactor import WorkshopInteractor
+else:
+    from spokes.workspace.workshop.adapter.outbound.repositories.supabase_workshop_repository import (
+        SupabaseWorkshopRepository,
+    )
+    from spokes.workspace.workshop.use_cases.interactors.workshop_interactor import WorkshopInteractor
 
 
 CAPITALS = {
@@ -401,94 +411,7 @@ async def list_students() -> StudentList:
 TEAM_ONE = "1팀"
 
 
-class TeamAccess(BaseModel):
-    name: str
-    team: str
-
-
-async def get_team_access(user: SessionUser) -> TeamAccess:
-    """로그인한 사람이 students 테이블에서 1팀이거나 관리자일 때만 1팀 전용 화면(라운지·작업장) 입장을 허락한다."""
-    url = os.getenv("SUPABASE_URL")
-    key = os.getenv("SUPABASE_SECRET_KEY")
-    if not url or not key:
-        raise HTTPException(503, "SUPABASE_URL과 SUPABASE_SECRET_KEY 설정이 필요합니다.")
-    try:
-        async with httpx.AsyncClient(timeout=10) as client:
-            result = await client.get(
-                f"{url.rstrip('/')}/rest/v1/students",
-                headers={"apikey": key},
-                params={"select": "name,team", "email": f"eq.{user.email.strip().lower()}", "limit": "1"},
-            )
-    except httpx.RequestError as error:
-        raise HTTPException(502, "수강생 저장소에 연결할 수 없습니다.") from error
-    if not result.is_success:
-        raise HTTPException(502, "수강생 정보 요청에 실패했습니다.")
-    try:
-        rows = result.json()
-        student = TeamAccess(name=rows[0]["name"], team=rows[0]["team"]) if rows else None
-    except (ValueError, KeyError, TypeError, IndexError, ValidationError) as error:
-        raise HTTPException(502, "수강생 정보 형식이 올바르지 않습니다.") from error
-    if student is not None and student.team == TEAM_ONE:
-        await mark_presence(user.email, True)
-        return student
-    # 관리자 로그인 이메일은 students 명단과 다를 수 있어 팀과 관계없이 들여보낸다.
-    if user.is_admin:
-        await mark_presence(user.email, True)
-        return TeamAccess(name=student.name if student else "관리자", team=TEAM_ONE)
-    raise HTTPException(403, "1팀 팀원만 들어올 수 있습니다.")
-
-
-WorkshopRoleId = Literal["aa", "dba", "dev", "fe"]
-WorkshopCharacterId = Literal[
-    "publisher", "developer", "architect", "dba", "stargazer", "barista",
-    "gamer", "gardener", "detective", "guitarist", "dreamer", "photographer",
-]
-
-
-class WorkshopAgentRequest(BaseModel):
-    agent_name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20)]
-    role: WorkshopRoleId
-    character: WorkshopCharacterId
-
-
-class WorkshopRoleRequest(BaseModel):
-    role: WorkshopRoleId
-
-
-ROOM_WIDTH = 1672
-ROOM_HEIGHT = 941
-
-
-class RoomPosition(BaseModel):
-    x: float = Field(ge=0, le=ROOM_WIDTH)
-    y: float = Field(ge=0, le=ROOM_HEIGHT)
-    spot: Annotated[str, StringConstraints(pattern=r"^[a-z0-9-]{1,40}$")] | None = None
-
-
-class WorkshopPositionRequest(RoomPosition):
-    room: Literal["lounge", "workshop"]
-
-
-class WorkshopMember(BaseModel):
-    agent_name: str
-    role: WorkshopRoleId
-    character: WorkshopCharacterId
-    is_me: bool
-    is_online: bool
-    lounge_position: RoomPosition | None
-    workshop_position: RoomPosition | None
-
-
-class WorkshopRoleList(BaseModel):
-    members: list[WorkshopMember]
-    gathered: bool
-    lounge_call: "LoungeCall | None"
-
-
-class WorkshopMeetingRequest(BaseModel):
-    gathered: bool
-
-
+# Supabase 테이블 주소. 루틴·개발일지가 쓴다. 작업장·라운지는 spokes/workspace/workshop으로 옮겼다.
 def workshop_table_endpoint(table: str) -> tuple[str, dict[str, str]]:
     url = os.getenv("SUPABASE_URL")
     key = os.getenv("SUPABASE_SECRET_KEY")
@@ -497,285 +420,9 @@ def workshop_table_endpoint(table: str) -> tuple[str, dict[str, str]]:
     return f"{url.rstrip('/')}/rest/v1/{table}", {"apikey": key}
 
 
-def workshop_roles_endpoint() -> tuple[str, dict[str, str]]:
-    return workshop_table_endpoint("workshop_roles")
-
-
-# 로그아웃 없이 브라우저를 닫거나 세션이 끝난 사람은 마지막 활동 뒤 이 시간이 지나면 오프라인으로 본다.
-PRESENCE_TIMEOUT = timedelta(minutes=30)
-
-
 async def mark_presence(email: str, online: bool) -> None:
-    """에이전트가 있는 사람의 접속 상태와 마지막 활동 시각을 갱신한다.
-    접속 표시는 부가 정보라서 실패해도 로그인·로그아웃·입장 요청은 막지 않고 서버 로그만 남긴다."""
-    try:
-        endpoint, headers = workshop_roles_endpoint()
-        async with httpx.AsyncClient(timeout=10) as client:
-            result = await client.patch(
-                endpoint,
-                headers={**headers, "Prefer": "return=minimal"},
-                params={"email": f"eq.{email.strip().lower()}"},
-                json={"online": online, "last_seen_at": datetime.now(timezone.utc).isoformat()},
-            )
-        if not result.is_success:
-            print(f"[presence] 접속 상태 저장 실패: {result.status_code}")
-    except (HTTPException, httpx.RequestError) as error:
-        print(f"[presence] 접속 상태 저장 실패: {error}")
-
-
-def is_present(online: object, last_seen_at: object) -> bool:
-    if online is not True or not isinstance(last_seen_at, str):
-        return False
-    return datetime.now(timezone.utc) - datetime.fromisoformat(last_seen_at) <= PRESENCE_TIMEOUT
-
-
-# 라운지 모임 요청은 이 시간 동안만 다른 팀원에게 묻는다.
-LOUNGE_CALL_TTL = timedelta(minutes=10)
-
-
-class LoungeCall(BaseModel):
-    id: str
-    agent_name: str
-    is_mine: bool
-
-
-class WorkshopMeeting(BaseModel):
-    gathered: bool
-    lounge_call: LoungeCall | None
-
-
-async def get_workshop_meeting(team: str, my_email: str) -> WorkshopMeeting:
-    """팀의 모임 상태와 아직 유효한 라운지 모임 요청을 읽는다. 한 번도 기록이 없는 팀은 아무 일도 없는 상태다."""
-    endpoint, headers = workshop_table_endpoint("workshop_meetings")
-    try:
-        async with httpx.AsyncClient(timeout=10) as client:
-            result = await client.get(
-                endpoint, headers=headers,
-                params={
-                    "select": "gathered,lounge_call_id,lounge_call_email,lounge_call_agent,lounge_call_at",
-                    "team": f"eq.{team}",
-                },
-            )
-    except httpx.RequestError as error:
-        raise HTTPException(502, "모임 상태 저장소에 연결할 수 없습니다.") from error
-    if not result.is_success:
-        raise HTTPException(502, "모임 상태 요청에 실패했습니다.")
-    try:
-        rows = result.json()
-        if not rows:
-            return WorkshopMeeting(gathered=False, lounge_call=None)
-        row = rows[0]
-        gathered = row["gathered"]
-        if not isinstance(gathered, bool):
-            raise TypeError("gathered")
-        lounge_call = None
-        called_at = row["lounge_call_at"]
-        if row["lounge_call_id"] and called_at and datetime.now(timezone.utc) - datetime.fromisoformat(called_at) <= LOUNGE_CALL_TTL:
-            lounge_call = LoungeCall(
-                id=str(row["lounge_call_id"]), agent_name=str(row["lounge_call_agent"]),
-                is_mine=row["lounge_call_email"] == my_email,
-            )
-    except (ValueError, KeyError, TypeError, IndexError, ValidationError) as error:
-        raise HTTPException(502, "모임 상태 형식이 올바르지 않습니다.") from error
-    return WorkshopMeeting(gathered=gathered, lounge_call=lounge_call)
-
-
-async def upsert_workshop_meeting(row: dict[str, object], failure: str) -> None:
-    endpoint, headers = workshop_table_endpoint("workshop_meetings")
-    try:
-        async with httpx.AsyncClient(timeout=10) as client:
-            result = await client.post(
-                endpoint,
-                headers={**headers, "Prefer": "resolution=merge-duplicates,return=minimal"},
-                params={"on_conflict": "team"},
-                json=row,
-            )
-    except httpx.RequestError as error:
-        raise HTTPException(502, "모임 상태 저장소에 연결할 수 없습니다.") from error
-    if not result.is_success:
-        raise HTTPException(502, failure)
-
-
-async def call_lounge(user: SessionUser) -> SuccessResponse:
-    """팀원이 다른 팀원들에게 라운지로 모이자고 요청한다. 화면에는 실명 대신 요청한 사람의 에이전트 이름을 보여 준다."""
-    access = await get_team_access(user)
-    email = user.email.strip().lower()
-    endpoint, headers = workshop_roles_endpoint()
-    try:
-        async with httpx.AsyncClient(timeout=10) as client:
-            result = await client.get(endpoint, headers=headers, params={"select": "agent_name", "email": f"eq.{email}"})
-    except httpx.RequestError as error:
-        raise HTTPException(502, "에이전트 저장소에 연결할 수 없습니다.") from error
-    if not result.is_success:
-        raise HTTPException(502, "에이전트 정보 요청에 실패했습니다.")
-    try:
-        rows = result.json()
-        agent_name = str(rows[0]["agent_name"]) if rows else None
-    except (ValueError, KeyError, TypeError, IndexError) as error:
-        raise HTTPException(502, "에이전트 정보 형식이 올바르지 않습니다.") from error
-    if agent_name is None:
-        raise HTTPException(409, "에이전트를 먼저 설정해 주세요.")
-    now = datetime.now(timezone.utc).isoformat()
-    await upsert_workshop_meeting(
-        {
-            "team": access.team, "lounge_call_id": str(uuid4()), "lounge_call_email": email,
-            "lounge_call_agent": agent_name, "lounge_call_at": now, "updated_at": now,
-        },
-        "라운지 모임 요청을 저장하지 못했습니다.",
-    )
-    return SuccessResponse(ok=True)
-
-
-async def set_workshop_meeting(user: SessionUser, data: WorkshopMeetingRequest) -> SuccessResponse:
-    """관리자가 팀 에이전트를 가운데로 모이게 하거나 자리로 돌려보낸다."""
-    access = await get_team_access(user)
-    await upsert_workshop_meeting(
-        {"team": access.team, "gathered": data.gathered, "updated_at": datetime.now(timezone.utc).isoformat()},
-        "모임 상태 저장에 실패했습니다.",
-    )
-    # 모이거나 자리로 돌아가면 작업장에서 돌아다니던 에이전트는 모두 역할 책상 자리로 정리한다.
-    endpoint, headers = workshop_roles_endpoint()
-    try:
-        async with httpx.AsyncClient(timeout=10) as client:
-            result = await client.patch(
-                endpoint, headers={**headers, "Prefer": "return=minimal"},
-                params={"team": f"eq.{access.team}"},
-                json={"workshop_x": None, "workshop_y": None, "workshop_spot": None},
-            )
-    except httpx.RequestError as error:
-        raise HTTPException(502, "에이전트 저장소에 연결할 수 없습니다.") from error
-    if not result.is_success:
-        raise HTTPException(502, "에이전트 자리를 정리하지 못했습니다.")
-    return SuccessResponse(ok=True)
-
-
-def room_position(row: dict[str, object], room: str) -> RoomPosition | None:
-    x, y = row[f"{room}_x"], row[f"{room}_y"]
-    if x is None or y is None:
-        return None
-    return RoomPosition.model_validate({"x": x, "y": y, "spot": row[f"{room}_spot"]})
-
-
-async def save_workshop_position(user: SessionUser, data: WorkshopPositionRequest) -> SuccessResponse:
-    """라운지나 작업장에서 내 에이전트가 걸어간 위치와 상호작용 중인 물건을 저장한다. 에이전트가 없으면 409를 돌려준다."""
-    await get_team_access(user)
-    endpoint, headers = workshop_roles_endpoint()
-    try:
-        async with httpx.AsyncClient(timeout=10) as client:
-            result = await client.patch(
-                endpoint,
-                headers={**headers, "Prefer": "return=representation"},
-                params={"email": f"eq.{user.email.strip().lower()}", "select": "email"},
-                json={f"{data.room}_x": data.x, f"{data.room}_y": data.y, f"{data.room}_spot": data.spot},
-            )
-    except httpx.RequestError as error:
-        raise HTTPException(502, "에이전트 저장소에 연결할 수 없습니다.") from error
-    if not result.is_success:
-        raise HTTPException(502, "에이전트 위치를 저장하지 못했습니다.")
-    try:
-        changed = len(result.json())
-    except (ValueError, TypeError) as error:
-        raise HTTPException(502, "에이전트 위치 응답 형식이 올바르지 않습니다.") from error
-    if changed == 0:
-        raise HTTPException(409, "에이전트를 먼저 설정해 주세요.")
-    return SuccessResponse(ok=True)
-
-
-async def save_workshop_agent(user: SessionUser, data: WorkshopAgentRequest) -> SuccessResponse:
-    """1팀 입장 확인을 통과한 사람의 에이전트(이름·역할·캐릭터)를 workshop_roles에 저장한다. 다시 설정하면 덮어쓴다."""
-    access = await get_team_access(user)
-    endpoint, headers = workshop_roles_endpoint()
-    row = {
-        "email": user.email.strip().lower(),
-        "name": access.name,
-        "team": access.team,
-        "agent_name": data.agent_name,
-        "role": data.role,
-        "character": data.character,
-        # 역할이 바뀔 수 있으니 작업장에서는 다시 역할 책상에 앉힌다.
-        "workshop_x": None,
-        "workshop_y": None,
-        "workshop_spot": None,
-        "online": True,
-        "last_seen_at": datetime.now(timezone.utc).isoformat(),
-        "updated_at": datetime.now(timezone.utc).isoformat(),
-    }
-    try:
-        async with httpx.AsyncClient(timeout=10) as client:
-            result = await client.post(
-                endpoint,
-                headers={**headers, "Prefer": "resolution=merge-duplicates,return=minimal"},
-                params={"on_conflict": "email"},
-                json=row,
-            )
-    except httpx.RequestError as error:
-        raise HTTPException(502, "에이전트 저장소에 연결할 수 없습니다.") from error
-    if not result.is_success:
-        raise HTTPException(502, "에이전트 저장에 실패했습니다.")
-    return SuccessResponse(ok=True)
-
-
-async def change_workshop_role(user: SessionUser, data: WorkshopRoleRequest) -> SuccessResponse:
-    """작업장에서 내 에이전트를 다른 역할 구역으로 옮겼을 때 역할만 바꾼다. 에이전트가 없으면 409를 돌려준다."""
-    await get_team_access(user)
-    endpoint, headers = workshop_roles_endpoint()
-    try:
-        async with httpx.AsyncClient(timeout=10) as client:
-            result = await client.patch(
-                endpoint,
-                headers={**headers, "Prefer": "return=representation"},
-                params={"email": f"eq.{user.email.strip().lower()}", "select": "email"},
-                json={"role": data.role, "updated_at": datetime.now(timezone.utc).isoformat()},
-            )
-    except httpx.RequestError as error:
-        raise HTTPException(502, "에이전트 저장소에 연결할 수 없습니다.") from error
-    if not result.is_success:
-        raise HTTPException(502, "역할 변경에 실패했습니다.")
-    try:
-        changed = len(result.json())
-    except (ValueError, TypeError) as error:
-        raise HTTPException(502, "역할 변경 응답 형식이 올바르지 않습니다.") from error
-    if changed == 0:
-        raise HTTPException(409, "에이전트를 먼저 설정해 주세요.")
-    return SuccessResponse(ok=True)
-
-
-async def list_workshop_roles(user: SessionUser) -> WorkshopRoleList:
-    """작업장·라운지에 보여 줄 같은 팀 에이전트(설정한 순서)와 모임 상태를 돌려준다. 실명과 이메일은 내보내지 않는다."""
-    access = await get_team_access(user)
-    endpoint, headers = workshop_roles_endpoint()
-    try:
-        async with httpx.AsyncClient(timeout=10) as client:
-            result = await client.get(
-                endpoint,
-                headers=headers,
-                params={
-                    "select": "email,agent_name,role,character,online,last_seen_at,"
-                              "lounge_x,lounge_y,lounge_spot,workshop_x,workshop_y,workshop_spot",
-                    "team": f"eq.{access.team}",
-                    "order": "updated_at.asc",
-                },
-            )
-    except httpx.RequestError as error:
-        raise HTTPException(502, "에이전트 저장소에 연결할 수 없습니다.") from error
-    if not result.is_success:
-        raise HTTPException(502, "팀 에이전트 목록 요청에 실패했습니다.")
-    my_email = user.email.strip().lower()
-    try:
-        members = [
-            WorkshopMember(
-                agent_name=row["agent_name"], role=row["role"],
-                character=row["character"], is_me=row["email"] == my_email,
-                is_online=is_present(row["online"], row["last_seen_at"]),
-                lounge_position=room_position(row, "lounge"),
-                workshop_position=room_position(row, "workshop"),
-            )
-            for row in result.json()
-        ]
-    except (ValueError, KeyError, TypeError, ValidationError) as error:
-        raise HTTPException(502, "팀 에이전트 목록 형식이 올바르지 않습니다.") from error
-    meeting = await get_workshop_meeting(access.team, my_email)
-    return WorkshopRoleList(members=members, gathered=meeting.gathered, lounge_call=meeting.lounge_call)
+    """로그인·로그아웃·세션 확인 때 작업장 에이전트의 접속 상태를 갱신한다. 실패해도 막지 않는다."""
+    await WorkshopInteractor(SupabaseWorkshopRepository()).mark_presence(email, online)
 
 
 class AdminSendMail(BaseModel):
@@ -1114,9 +761,6 @@ def answer_question(data: Question) -> ChatAnswer:
         return ChatAnswer(answer=f"{CURRENCIES[country]}입니다.")
 
     return ChatAnswer(answer="해당 정보가 없습니다.")
-
-
-WorkshopRoleList.model_rebuild()
 
 
 # 게임 관리자 페이지의 루틴 지시문. 저장·수정·삭제만 하고, 실행하거나 예약하지 않는다.
